@@ -31,6 +31,24 @@
 $ npm install
 ```
 
+## Local database (PostgreSQL and pgAdmin)
+
+The project currently does not connect the NestJS application to a database. The
+Compose file starts PostgreSQL and pgAdmin for local development:
+
+1. Copy `.env.example` to `.env` and set local passwords.
+2. Start the services with `docker compose up -d`.
+3. Open pgAdmin at <http://localhost:5050> and sign in with
+   `PGADMIN_DEFAULT_EMAIL` and `PGADMIN_DEFAULT_PASSWORD` from `.env`.
+4. To register the database in pgAdmin, use host `postgres`, port `5432`, and
+   the `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` values from `.env`.
+   An application running on the host machine can reach PostgreSQL at
+   `localhost:${POSTGRES_PORT}` (normally `localhost:5432`).
+
+Database data is stored in the `postgres_data` Docker volume and pgAdmin settings
+in `pgadmin_data`. The credentials in `.env.example` are placeholders; use
+different passwords for any non-local deployment.
+
 ## Compile and run the project
 
 ```bash
