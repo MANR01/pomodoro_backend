@@ -11,11 +11,7 @@ import { User } from './user.entity';
 import { Skill } from './skill.entity';
 import { Plant } from './plant.entity';
 
-export enum SessionStatus {
-  RUNNING = 'running',
-  COMPLETED = 'completed',
-  CANCELLED = 'cancelled',
-}
+import { SessionStatus } from '../enum/sesion-status';
 
 @Entity('focus_sessions')
 @Index('idx_focus_sessions_user_started', ['userId', 'startedAt'])

@@ -12,10 +12,7 @@ import {
 import { User } from './user.entity';
 import { FocusSession } from './focus-session.entity';
 
-export enum PlantStatus {
-  ACTIVE = 'active',
-  COMPLETED = 'completed',
-}
+import { PlantStatus } from '../enum/plant.status';
 
 @Entity('plants')
 @Index('uq_plants_one_active_per_user', ['userId'], {
