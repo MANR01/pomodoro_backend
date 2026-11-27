@@ -1,9 +1,39 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { User } from './database/entities/user.entity';
+import { Skill } from './database/entities/skill.entity';
+import { Plant } from './database/entities/plant.entity';
+import { FocusSession } from './database/entities/focus-session.entity';
 
 @Module({
-  imports: [],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: 'postgres' as const,
+        host: config.get<string>('DB_HOST', '127.0.0.1'),
+        port: Number(
+          config.get<string>('DB_PORT') ??
+            config.get<string>('POSTGRES_PORT', '5432'),
+        ),
+        username:
+          config.get<string>('DB_USERNAME') ??
+          config.get<string>('POSTGRES_USER', 'pomodoro'),
+        password:
+          config.get<string>('DB_PASSWORD') ??
+          config.get<string>('POSTGRES_PASSWORD'),
+        database:
+          config.get<string>('DB_DATABASE') ??
+          config.get<string>('POSTGRES_DB', 'pomodoro'),
+        entities: [User, Skill, Plant, FocusSession],
+        synchronize: false,
+      }),
+    }),
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
