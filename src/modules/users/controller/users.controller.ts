@@ -19,7 +19,7 @@ import { CreateUserDto, UpdateUserDto } from '../dto/user.dto';
 import { DevelopmentOnlyGuard } from '../../skills/guards/development-only.guard';
 
 /** Rutas exclusivamente locales; sustituir por JWT y permisos antes de publicar. */
-@ApiTags('Usuarios (solo desarrollo)')
+@ApiTags('Usuarios')
 @UseGuards(DevelopmentOnlyGuard)
 @Controller('dev/users')
 export class UsersController {

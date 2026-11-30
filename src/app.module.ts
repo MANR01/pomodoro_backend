@@ -1,8 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+
 import { AppController } from './app.controller';
+
 import { AppService } from './app.service';
+
+import { SkillsModule } from './modules/skills/skills.module';
+import { UsersModule } from './modules/users/users.module';
+
 import { User } from './database/entities/user.entity';
 import { Skill } from './database/entities/skill.entity';
 import { Plant } from './database/entities/plant.entity';
@@ -33,6 +39,8 @@ import { FocusSession } from './database/entities/focus-session.entity';
         synchronize: false,
       }),
     }),
+    SkillsModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
