@@ -1,12 +1,20 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { DataSource, EntityManager } from 'typeorm';
 
 import { FocusSession } from '../../../../database/entities/focus-session.entity';
 import { Plant } from '../../../../database/entities/plant.entity';
 import { Skill } from '../../../../database/entities/skill.entity';
 import { User } from '../../../../database/entities/user.entity';
+
 import { PlantStatus } from '../../../../database/enum/plant.status';
 import { SessionStatus } from '../../../../database/enum/sesion-status';
+
+import { MAX_PAUSE_SECONDS } from '../../utils/pomodoro-time.utils';
 
 import { PomodoroService } from './pomodoro.service';
 
@@ -24,6 +32,9 @@ describe('PomodoroService', () => {
     status: SessionStatus;
     plannedMinutes: number;
     creditedMinutes: number;
+    focusedSeconds: number;
+    segmentStartedAt: Date | null;
+    pausedAt: Date | null;
     startedAt: Date;
     endsAt: Date;
     finishedAt: Date | null;
@@ -39,7 +50,9 @@ describe('PomodoroService', () => {
   const userRepo = { findOne: jest.fn() };
   const skillRepo = { findOneBy: jest.fn() };
   const sessionRepo = {
+    findOne: jest.fn(),
     findOneBy: jest.fn(),
+    find: jest.fn(),
     create: jest.fn((session: SessionFixture) => session),
     save: jest.fn((session: SessionFixture) => Promise.resolve(session)),
   };
@@ -49,23 +62,22 @@ describe('PomodoroService', () => {
     save: jest.fn((plant: PlantFixture) => Promise.resolve(plant)),
     increment: jest.fn(),
   };
-
   const manager = {
     getRepository: (entity: unknown) => {
       if (entity === User) return userRepo;
       if (entity === Skill) return skillRepo;
       if (entity === FocusSession) return sessionRepo;
       if (entity === Plant) return plantRepo;
-      throw new Error('Repositorio no configurado para la entidad');
+      throw new Error('Repositorio no configurado');
     },
   };
   const dataSource = {
-    transaction: (
-      callback: (entityManager: EntityManager) => Promise<unknown>,
-    ) => callback(manager as EntityManager),
+    transaction: (callback: (m: EntityManager) => Promise<unknown>) =>
+      callback(manager as EntityManager),
     getRepository: (entity: unknown) => manager.getRepository(entity),
   };
-  const service = new PomodoroService(dataSource as never);
+  const service = new PomodoroService(dataSource as DataSource);
+  const baseTime = new Date('2026-12-03T15:00:00.000Z');
 
   const makeSession = (
     overrides: Partial<SessionFixture> = {},
@@ -77,13 +89,18 @@ describe('PomodoroService', () => {
     status: SessionStatus.RUNNING,
     plannedMinutes: 25,
     creditedMinutes: 0,
-    startedAt: new Date(Date.now() - 25 * 60_000),
-    endsAt: new Date(Date.now() + 25 * 60_000),
+    focusedSeconds: 0,
+    startedAt: new Date(baseTime),
+    segmentStartedAt: new Date(baseTime),
+    pausedAt: null,
+    endsAt: new Date(baseTime.getTime() + 25 * 60_000),
     finishedAt: null,
     ...overrides,
   });
 
   beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(baseTime);
     jest.clearAllMocks();
     sessionRepo.create.mockImplementation((session: SessionFixture) => session);
     sessionRepo.save.mockImplementation((session: SessionFixture) =>
@@ -95,7 +112,9 @@ describe('PomodoroService', () => {
     );
     userRepo.findOne.mockResolvedValue({ id: userId, isActive: true });
     skillRepo.findOneBy.mockResolvedValue({ id: skillId, archivedAt: null });
+    sessionRepo.findOne.mockResolvedValue(null);
     sessionRepo.findOneBy.mockResolvedValue(null);
+    sessionRepo.find.mockResolvedValue([]);
     plantRepo.findOneBy.mockResolvedValue({
       id: plantId,
       userId,
@@ -104,128 +123,186 @@ describe('PomodoroService', () => {
       growthMinutes: 0,
     });
   });
+  afterEach(() => jest.useRealTimers());
 
-  it('inicia una sesión running con una skill válida', async () => {
-    const session = await service.start(userId, { skillId });
-
+  it('inicia una sesión y almacena las marcas de tiempo de concentración', async () => {
+    const session = await service.start(userId, {
+      skillId,
+      plannedMinutes: 25,
+    });
     expect(session.status).toBe(SessionStatus.RUNNING);
-    expect(session.userId).toBe(userId);
-    expect(session.skillId).toBe(skillId);
+    expect(session.focusedSeconds).toBe(0);
+    expect(session.segmentStartedAt).toEqual(baseTime);
+    expect(session.pausedAt).toBeNull();
     expect(session.creditedMinutes).toBe(0);
-    expect(sessionRepo.save).toHaveBeenCalledTimes(1);
   });
 
-  it('responde 404 al iniciar con una skill archivada', async () => {
-    skillRepo.findOneBy.mockResolvedValue({
+  it('rechaza skills archivadas y usuarios inexistentes', async () => {
+    skillRepo.findOneBy.mockResolvedValueOnce({
       id: skillId,
       archivedAt: new Date(),
     });
-
-    const result = service.start(userId, { skillId });
-    await expect(result).rejects.toBeInstanceOf(NotFoundException);
-    await expect(result).rejects.toHaveProperty('status', 404);
-  });
-
-  it('responde 404 al iniciar con un usuario inexistente', async () => {
-    userRepo.findOne.mockResolvedValue(null);
-
-    await expect(service.start(userId, { skillId })).rejects.toHaveProperty(
-      'status',
-      404,
+    await expect(service.start(userId, { skillId })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    userRepo.findOne.mockResolvedValueOnce(null);
+    await expect(service.start(userId, { skillId })).rejects.toBeInstanceOf(
+      NotFoundException,
     );
   });
 
-  it('responde 409 si el usuario ya tiene una sesión activa', async () => {
-    sessionRepo.findOneBy.mockResolvedValue(makeSession());
-
-    await expect(service.start(userId, { skillId })).rejects.toHaveProperty(
-      'status',
-      409,
+  it('rechaza iniciar con una sesión running o paused vigente', async () => {
+    sessionRepo.findOne.mockResolvedValueOnce(makeSession());
+    await expect(service.start(userId, { skillId })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    sessionRepo.findOne.mockResolvedValueOnce(
+      makeSession({
+        status: SessionStatus.PAUSED,
+        focusedSeconds: 600,
+        segmentStartedAt: null,
+        pausedAt: new Date(baseTime.getTime() - 30_000),
+      }),
+    );
+    await expect(service.start(userId, { skillId })).rejects.toBeInstanceOf(
+      ConflictException,
     );
   });
 
-  it('responde 400 al completar antes de que termine el tiempo', async () => {
-    sessionRepo.findOneBy.mockResolvedValue(
-      makeSession({ endsAt: new Date(Date.now() + 60_000) }),
-    );
+  it('regulariza una sesión vencida al iniciar una nueva', async () => {
+    const oldSession = makeSession({
+      segmentStartedAt: new Date(baseTime.getTime() - 26 * 60_000),
+      endsAt: new Date(baseTime.getTime() - 60_000),
+    });
+    sessionRepo.findOne.mockResolvedValueOnce(oldSession);
+    const session = await service.start(userId, { skillId });
+    expect(oldSession.status).toBe(SessionStatus.COMPLETED);
+    expect(session.status).toBe(SessionStatus.RUNNING);
+    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
+  });
 
-    await expect(service.complete(userId, sessionId)).rejects.toBeInstanceOf(
+  it('crea una planta cuando no existe una activa', async () => {
+    plantRepo.findOneBy.mockResolvedValueOnce(null);
+    plantRepo.save.mockImplementationOnce((plant: PlantFixture) =>
+      Promise.resolve({ ...plant, id: plantId }),
+    );
+    const session = await service.start(userId, { skillId });
+    expect(session.plantId).toBe(plantId);
+    expect(plantRepo.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('devuelve el tiempo restante mientras corre el cronómetro', async () => {
+    const session = makeSession();
+    sessionRepo.findOne.mockResolvedValue(session);
+    jest.setSystemTime(new Date(baseTime.getTime() + 10 * 60_000));
+    const result = await service.getActive(userId);
+    expect(result?.remainingSeconds).toBe(900);
+    expect(result?.pauseRemainingSeconds).toBeNull();
+    expect(plantRepo.increment).not.toHaveBeenCalled();
+  });
+
+  it('finaliza automáticamente al consultar tras cumplir el objetivo', async () => {
+    const session = makeSession();
+    sessionRepo.findOne.mockImplementation(() =>
+      Promise.resolve(
+        session.status === SessionStatus.RUNNING ? session : null,
+      ),
+    );
+    jest.setSystemTime(new Date(baseTime.getTime() + 26 * 60_000));
+    const result = await service.getActive(userId);
+    expect(result).toHaveProperty(
+      'lastSettledSession.status',
+      SessionStatus.COMPLETED,
+    );
+    expect(session.creditedMinutes).toBe(25);
+    await service.getActive(userId);
+    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
+  });
+
+  it('pausa después de diez minutos y reanuda sin acreditar la pausa', async () => {
+    const session = makeSession();
+    sessionRepo.findOneBy.mockResolvedValue(session);
+    jest.setSystemTime(new Date(baseTime.getTime() + 10 * 60_000));
+    await service.pause(userId, sessionId);
+    expect(session.status).toBe(SessionStatus.PAUSED);
+    expect(session.focusedSeconds).toBe(600);
+    jest.setSystemTime(new Date(baseTime.getTime() + 13 * 60_000));
+    await service.resume(userId, sessionId);
+    expect(session.status).toBe(SessionStatus.RUNNING);
+    expect(session.endsAt).toEqual(new Date(baseTime.getTime() + 28 * 60_000));
+    expect(plantRepo.increment).not.toHaveBeenCalled();
+  });
+
+  it('regulariza una pausa vencida como parcial y evita acreditarla dos veces', async () => {
+    const session = makeSession({
+      status: SessionStatus.PAUSED,
+      focusedSeconds: 720,
+      segmentStartedAt: null,
+      pausedAt: new Date(baseTime.getTime() - MAX_PAUSE_SECONDS * 1000 - 1_000),
+    });
+    sessionRepo.findOneBy.mockResolvedValue(session);
+    const first = await service.resume(userId, sessionId);
+    expect(first.status).toBe(SessionStatus.PARTIAL);
+    expect(first.creditedMinutes).toBe(12);
+    await service.resume(userId, sessionId);
+    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
+  });
+
+  it('finaliza anticipadamente y suma solo minutos efectivos', async () => {
+    const session = makeSession();
+    sessionRepo.findOneBy.mockResolvedValue(session);
+    jest.setSystemTime(new Date(baseTime.getTime() + 12 * 60_000));
+    const result = await service.finishEarly(userId, sessionId);
+    expect(result.session.status).toBe(SessionStatus.PARTIAL);
+    expect(result.session.creditedMinutes).toBe(12);
+    expect(result.recommendedBreakMinutes).toBe(5);
+    expect(plantRepo.increment).toHaveBeenCalledWith(
+      { id: plantId, userId },
+      'growthMinutes',
+      12,
+    );
+  });
+
+  it('rechaza finalizar anticipadamente con menos de un minuto', async () => {
+    const session = makeSession();
+    sessionRepo.findOneBy.mockResolvedValue(session);
+    await expect(service.finishEarly(userId, sessionId)).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
 
-  it('acredita los minutos planeados al completar después del tiempo', async () => {
-    const session = makeSession({
-      endsAt: new Date(Date.now() - 60_000),
-      plannedMinutes: 30,
-    });
-    sessionRepo.findOneBy.mockResolvedValue(session);
-
-    const result = await service.complete(userId, sessionId);
-
-    expect(result.status).toBe(SessionStatus.COMPLETED);
-    expect(result.creditedMinutes).toBe(30);
-    expect(result.finishedAt).toBeInstanceOf(Date);
-    expect(sessionRepo.save).toHaveBeenCalledWith(session);
-    expect(plantRepo.increment).toHaveBeenCalledWith(
-      { id: plantId, userId },
-      'growthMinutes',
-      30,
+  it('cancela sin acreditar tiempo y no permite cancelar una sesión inexistente', async () => {
+    const session = makeSession();
+    sessionRepo.findOneBy
+      .mockResolvedValueOnce(session)
+      .mockResolvedValueOnce(null);
+    await service.cancel(userId, sessionId);
+    expect(session.status).toBe(SessionStatus.CANCELLED);
+    expect(session.creditedMinutes).toBe(0);
+    expect(plantRepo.increment).not.toHaveBeenCalled();
+    await expect(service.cancel(userId, sessionId)).rejects.toBeInstanceOf(
+      NotFoundException,
     );
   });
 
-  it('no vuelve a acreditar crecimiento al completar dos veces', async () => {
-    const session = makeSession({
-      status: SessionStatus.COMPLETED,
-      creditedMinutes: 25,
-    });
-    sessionRepo.findOneBy.mockResolvedValue(session);
-
-    await expect(service.complete(userId, sessionId)).resolves.toBe(session);
-
-    expect(sessionRepo.save).not.toHaveBeenCalled();
-    expect(plantRepo.increment).not.toHaveBeenCalled();
-  });
-
-  it('cancela una sesión sin acreditar minutos', async () => {
+  it('regulariza la finalización en lugar de cancelar una sesión ya vencida', async () => {
     const session = makeSession();
     sessionRepo.findOneBy.mockResolvedValue(session);
-
+    jest.setSystemTime(new Date(baseTime.getTime() + 26 * 60_000));
     const result = await service.cancel(userId, sessionId);
-
-    expect(result.status).toBe(SessionStatus.CANCELLED);
-    expect(result.creditedMinutes).toBe(0);
-    expect(result.finishedAt).toBeInstanceOf(Date);
-    expect(sessionRepo.save).toHaveBeenCalledWith(session);
-    expect(plantRepo.increment).not.toHaveBeenCalled();
+    expect(result.status).toBe(SessionStatus.COMPLETED);
+    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
   });
 
-  it('responde 409 al cancelar una sesión completada', async () => {
-    sessionRepo.findOneBy.mockResolvedValue(
-      makeSession({ status: SessionStatus.COMPLETED }),
+  it('conserva complete() para compatibilidad sin duplicar los minutos', async () => {
+    const session = makeSession();
+    sessionRepo.findOneBy.mockResolvedValue(session);
+    await expect(service.complete(userId, sessionId)).rejects.toBeInstanceOf(
+      BadRequestException,
     );
-
-    await expect(service.cancel(userId, sessionId)).rejects.toHaveProperty(
-      'status',
-      409,
-    );
-  });
-
-  it('crea una planta activa si el usuario aún no tiene una', async () => {
-    plantRepo.findOneBy.mockResolvedValue(null);
-    plantRepo.save.mockImplementation((plant: PlantFixture) =>
-      Promise.resolve({ ...plant, id: plantId }),
-    );
-
-    const session = await service.start(userId, { skillId });
-
-    expect(plantRepo.create).toHaveBeenCalledWith({
-      userId,
-      species: 'basic',
-      status: PlantStatus.ACTIVE,
-      growthMinutes: 0,
-    });
-    expect(plantRepo.save).toHaveBeenCalledTimes(1);
-    expect(session.plantId).toBe(plantId);
+    jest.setSystemTime(new Date(baseTime.getTime() + 26 * 60_000));
+    await service.complete(userId, sessionId);
+    await service.complete(userId, sessionId);
+    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
   });
 });

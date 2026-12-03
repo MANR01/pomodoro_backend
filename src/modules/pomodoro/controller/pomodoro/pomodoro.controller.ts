@@ -53,18 +53,18 @@ export class PomodoroController {
     return { message: 'Historial de sesiones', data };
   }
 
-  @Post(':sessionId/complete')
-  @HttpCode(200)
-  @ApiOperation({ summary: 'Completar un Pomodoro' })
-  @ApiParam({ name: 'sessionId', format: 'uuid' })
-  async complete(
-    @Param('userId', ParseUUIDPipe) userId: string,
-    @Param('sessionId', ParseUUIDPipe) sessionId: string,
-  ) {
-    const data = await this.pomodoroService.complete(userId, sessionId);
+  // @Post(':sessionId/complete')
+  // @HttpCode(200)
+  // @ApiOperation({ summary: 'Completar un Pomodoro' })
+  // @ApiParam({ name: 'sessionId', format: 'uuid' })
+  // async complete(
+  //   @Param('userId', ParseUUIDPipe) userId: string,
+  //   @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  // ) {
+  //   const data = await this.pomodoroService.complete(userId, sessionId);
 
-    return { message: 'Pomodoro completado', data };
-  }
+  //   return { message: 'Pomodoro completado', data };
+  // }
 
   @Post(':sessionId/cancel')
   @HttpCode(200)
@@ -77,5 +77,44 @@ export class PomodoroController {
     const data = await this.pomodoroService.cancel(userId, sessionId);
 
     return { message: 'Pomodoro cancelado', data };
+  }
+
+  @Post(':sessionId/pause')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Pausar una sesión Pomodoro' })
+  @ApiParam({ name: 'sessionId', format: 'uuid' })
+  async pause(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    const data = await this.pomodoroService.pause(userId, sessionId);
+
+    return { message: 'Pomodoro pausado', data };
+  }
+
+  @Post(':sessionId/resume')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Reanudar una sesión Pomodoro' })
+  @ApiParam({ name: 'sessionId', format: 'uuid' })
+  async resume(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    const data = await this.pomodoroService.resume(userId, sessionId);
+
+    return { message: 'Pomodoro reanudado', data };
+  }
+
+  @Post(':sessionId/finish')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Finalizar y acreditar tiempo parcial' })
+  @ApiParam({ name: 'sessionId', format: 'uuid' })
+  async finish(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    const data = await this.pomodoroService.finishEarly(userId, sessionId);
+
+    return { message: 'Sesión finalizada', data };
   }
 }

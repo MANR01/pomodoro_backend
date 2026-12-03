@@ -50,4 +50,22 @@ export class FocusSession {
   finishedAt!: Date | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
+  @Column({
+    name: 'focused_seconds',
+    type: 'integer',
+    default: 0,
+  })
+  focusedSeconds!: number;
+  @Column({
+    name: 'segment_started_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  segmentStartedAt!: Date | null;
+  @Column({
+    name: 'paused_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  pausedAt!: Date | null;
 }

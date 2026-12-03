@@ -10,7 +10,9 @@ async function main(): Promise<void> {
     if (action === 'run')
       console.log(
         'Applied:',
-        (await AppDataSource.runMigrations()).map((m) => m.name),
+        (await AppDataSource.runMigrations({ transaction: 'each' })).map(
+          (m) => m.name,
+        ),
       );
     if (action === 'revert') await AppDataSource.undoLastMigration();
     if (action === 'show')
