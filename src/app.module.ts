@@ -8,6 +8,7 @@ import { AppService } from './app.service';
 
 import { SkillsModule } from './modules/skills/skills.module';
 import { UsersModule } from './modules/users/users.module';
+import { PomodoroModule } from './modules/pomodoro/pomodoro.module';
 
 import { User } from './database/entities/user.entity';
 import { Skill } from './database/entities/skill.entity';
@@ -41,6 +42,7 @@ import { FocusSession } from './database/entities/focus-session.entity';
     }),
     SkillsModule,
     UsersModule,
+    PomodoroModule,
   ],
   controllers: [AppController],
   providers: [AppService],

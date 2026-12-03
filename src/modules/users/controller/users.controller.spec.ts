@@ -1,3 +1,7 @@
+jest.mock('../../skills/guards/development-only.guard', () => ({
+  DevelopmentOnlyGuard: class DevelopmentOnlyGuard {},
+}));
+
 import { UsersController } from './users.controller';
 
 describe('UsersController', () => {

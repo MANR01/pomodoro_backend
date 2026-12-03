@@ -60,7 +60,7 @@ describe('UsersService', () => {
       isActive: true,
     };
     repo.findOneBy.mockResolvedValue(user);
-    repo.save.mockImplementation(async (value) => value);
+    repo.save.mockImplementation((value: unknown) => Promise.resolve(value));
     const result = await service.update('u1', { name: 'After' });
     expect(result.name).toBe('After');
     expect(repo.save).toHaveBeenCalledWith(

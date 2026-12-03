@@ -3,10 +3,18 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 import { SkillsService } from './skills.service';
 
 describe('SkillsService', () => {
   const userId = '8b95718e-5c93-4326-a9cc-8852995fd61d';
+  type SkillFixture = {
+    id?: string;
+    userId: string;
+    name: string;
+    description?: string | null;
+    archivedAt?: Date | null;
+  };
   const query = {
     where: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
@@ -15,8 +23,8 @@ describe('SkillsService', () => {
   };
   const repo = {
     createQueryBuilder: jest.fn(() => query),
-    create: jest.fn((x) => x),
-    save: jest.fn(async (x) => x),
+    create: jest.fn((skill: SkillFixture) => skill),
+    save: jest.fn((skill: SkillFixture) => Promise.resolve(skill)),
     findOneBy: jest.fn(),
   };
   const userRepo = { findOne: jest.fn() };
@@ -26,7 +34,10 @@ describe('SkillsService', () => {
     ),
   };
   const source = {
-    transaction: jest.fn((fn) => fn(manager)),
+    transaction: jest.fn(
+      (callback: (manager: EntityManager) => Promise<unknown>) =>
+        callback(manager as EntityManager),
+    ),
     getRepository: jest.fn(() => repo),
   };
   const service = new SkillsService(source as never);

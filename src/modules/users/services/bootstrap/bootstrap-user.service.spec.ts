@@ -1,3 +1,7 @@
+jest.mock('@nestjs/config', () => ({
+  ConfigService: class ConfigService {},
+}));
+
 import { BootstrapUserService } from './bootstrap-user.service';
 
 describe('BootstrapUserService', () => {
