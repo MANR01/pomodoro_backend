@@ -6,14 +6,16 @@ import { AppController } from './app.controller';
 
 import { AppService } from './app.service';
 
-import { SkillsModule } from './modules/skills/skills.module';
-import { UsersModule } from './modules/users/users.module';
-import { PomodoroModule } from './modules/pomodoro/pomodoro.module';
+import { SkillsModule } from '@modules/skills/skills.module';
+import { UsersModule } from '@modules/users/users.module';
+import { PomodoroModule } from '@modules/pomodoro/pomodoro.module';
+import { GardenModule } from '@modules/garden/garden.module';
 
-import { User } from './database/entities/user.entity';
-import { Skill } from './database/entities/skill.entity';
-import { Plant } from './database/entities/plant.entity';
-import { FocusSession } from './database/entities/focus-session.entity';
+import { User } from '@database/entities/user.entity';
+import { Skill } from '@database/entities/skill.entity';
+import { Plant } from '@database/entities/plant.entity';
+import { FocusSession } from '@database/entities/focus-session.entity';
+import { PlantSpecies } from '@database/entities/plant-species.entity';
 
 @Module({
   imports: [
@@ -36,13 +38,14 @@ import { FocusSession } from './database/entities/focus-session.entity';
         database:
           config.get<string>('DB_DATABASE') ??
           config.get<string>('POSTGRES_DB', 'pomodoro'),
-        entities: [User, Skill, Plant, FocusSession],
+        entities: [User, Skill, Plant, FocusSession, PlantSpecies],
         synchronize: false,
       }),
     }),
     SkillsModule,
     UsersModule,
     PomodoroModule,
+    GardenModule,
   ],
   controllers: [AppController],
   providers: [AppService],

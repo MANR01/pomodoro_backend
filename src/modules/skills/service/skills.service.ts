@@ -7,10 +7,10 @@ import {
 
 import { DataSource, EntityManager } from 'typeorm';
 
-import { Skill } from '../../../database/entities/skill.entity';
-import { User } from '../../../database/entities/user.entity';
+import { Skill } from '@database/entities/skill.entity';
+import { User } from '@database/entities/user.entity';
 
-import { CreateSkillDto, UpdateSkillDto } from '../dto/skill.dto';
+import { CreateSkillDto, UpdateSkillDto } from '@modules/skills/dto/skill.dto';
 
 @Injectable()
 export class SkillsService {

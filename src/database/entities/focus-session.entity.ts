@@ -11,7 +11,7 @@ import { User } from './user.entity';
 import { Skill } from './skill.entity';
 import { Plant } from './plant.entity';
 
-import { SessionStatus } from '../enum/sesion-status';
+import { SessionStatus } from '@database/enum/sesion-status';
 
 @Entity('focus_sessions')
 @Index('idx_focus_sessions_user_started', ['userId', 'startedAt'])

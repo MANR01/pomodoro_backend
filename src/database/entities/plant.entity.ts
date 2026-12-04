@@ -9,10 +9,13 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { User } from './user.entity';
-import { FocusSession } from './focus-session.entity';
 
-import { PlantStatus } from '../enum/plant.status';
+import { User } from './user.entity';
+import { Skill } from './skill.entity';
+import { FocusSession } from './focus-session.entity';
+import { PlantSpecies } from './plant-species.entity';
+
+import { PlantStatus } from '@database/enum/plant.status';
 
 @Entity('plants')
 @Index('uq_plants_one_active_per_user', ['userId'], {
@@ -41,4 +44,20 @@ export class Plant {
   updatedAt!: Date;
   @OneToMany(() => FocusSession, (session) => session.plant)
   sessions!: FocusSession[];
+  @Column({ name: 'skill_id', type: 'uuid' })
+  skillId!: string;
+  @ManyToOne(() => Skill, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'skill_id' })
+  skill!: Skill;
+  @ManyToOne(() => PlantSpecies, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'species',
+    referencedColumnName: 'code',
+  })
+  plantSpecies!: PlantSpecies;
 }

@@ -9,13 +9,13 @@ import { DataSource } from 'typeorm';
 
 import { hash } from 'bcryptjs';
 
-import { User } from '../../../../database/entities/user.entity';
+import { User } from '@database/entities/user.entity';
 
 import {
   CreateUserDto,
   UpdateUserDto,
   UserResponseDto,
-} from '../../dto/user.dto';
+} from '@modules/users/dto/user.dto';
 
 @Injectable()
 export class UsersService {

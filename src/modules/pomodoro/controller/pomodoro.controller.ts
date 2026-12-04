@@ -11,11 +11,13 @@ import {
 
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 
-import { DevelopmentOnlyGuard } from '../../../skills/guards/development-only.guard';
+import { DevelopmentOnlyGuard } from '@modules/skills/guards/development-only.guard';
 
-import { StartPomodoroDto } from '../../dto/pomodoro.dto';
+import { StartPomodoroDto } from '@modules/pomodoro/dto/pomodoro.dto';
 
-import { PomodoroService } from '../../service/pomodoro/pomodoro.service';
+import { PomodoroService } from '@modules/pomodoro/service/pomodoro.service';
+
+import { SessionStatus } from '@database/enum/sesion-status';
 
 @ApiTags('Pomodoro')
 @ApiParam({
@@ -40,10 +42,54 @@ export class PomodoroController {
   }
 
   @Get('active')
-  @ApiOperation({ summary: 'Consultar Pomodoro activo' })
+  @ApiOperation({
+    summary: 'Consultar sesión Pomodoro activa',
+  })
   async active(@Param('userId', ParseUUIDPipe) userId: string) {
     const data = await this.pomodoroService.getActive(userId);
-    return { message: 'Consulta realizada', data };
+
+    if (!data) {
+      return {
+        message: 'No hay una sesión Pomodoro activa',
+        data: {
+          state: 'idle',
+          session: null,
+          remainingSeconds: 0,
+          pauseRemainingSeconds: null,
+          recommendedBreakMinutes: null,
+        },
+      };
+    }
+
+    if ('lastSettledSession' in data && data.lastSettledSession) {
+      const status = data.lastSettledSession.status;
+
+      const message =
+        status === SessionStatus.COMPLETED
+          ? 'Pomodoro completado. Es momento de descansar.'
+          : status === SessionStatus.PARTIAL
+            ? 'Sesión finalizada parcialmente.'
+            : 'La sesión ha finalizado sin acreditar minutos.';
+
+      return {
+        message,
+        data: {
+          ...data,
+          state: status,
+        },
+      };
+    }
+
+    return {
+      message:
+        data.session?.status === SessionStatus.PAUSED
+          ? 'Pomodoro pausado'
+          : 'Pomodoro en ejecución',
+      data: {
+        ...data,
+        state: data.session?.status,
+      },
+    };
   }
 
   @Get('history')

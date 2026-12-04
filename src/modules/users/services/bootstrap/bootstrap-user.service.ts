@@ -5,7 +5,7 @@ import { DataSource } from 'typeorm';
 
 import { hash } from 'bcryptjs';
 
-import { User } from '../../../../database/entities/user.entity';
+import { User } from '@database/entities/user.entity';
 
 @Injectable()
 export class BootstrapUserService implements OnApplicationBootstrap {

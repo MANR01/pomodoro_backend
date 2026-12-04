@@ -26,6 +26,15 @@ export default tseslint.config(
   },
   {
     rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['../*'], message: 'Usa @database/, @modules/ o @app/ entre carpetas.' },
+            { group: ['./*/*'], message: 'Usa ./ solo para la misma carpeta; para subcarpetas utiliza un alias.' },
+          ],
+        },
+      ],
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-unsafe-argument': 'warn',

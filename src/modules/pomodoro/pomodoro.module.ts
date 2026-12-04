@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 
-import { PomodoroController } from './controller/pomodoro/pomodoro.controller';
+import { PomodoroController } from '@modules/pomodoro/controller/pomodoro.controller';
 
-import { PomodoroService } from './service/pomodoro/pomodoro.service';
+import { PomodoroService } from '@modules/pomodoro/service/pomodoro.service';
 
-import { DevelopmentOnlyGuard } from '../skills/guards/development-only.guard';
+import { DevelopmentOnlyGuard } from '@modules/skills/guards/development-only.guard';
 
 @Module({
   controllers: [PomodoroController],

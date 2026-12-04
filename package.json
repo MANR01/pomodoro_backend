@@ -8,19 +8,19 @@
   "scripts": {
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-    "start": "nest start",
-    "start:dev": "nest start --watch",
-    "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start": "node scripts/run-nest.cjs start",
+    "start:dev": "node scripts/run-nest.cjs start --watch",
+    "start:debug": "node scripts/run-nest.cjs start --debug --watch",
+    "start:prod": "node -r ./scripts/register-aliases.cjs dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "migrate:show": "node -r ts-node/register src/database/run-migrations.ts show",
-    "migrate:run": "node -r ts-node/register src/database/run-migrations.ts run",
-    "migrate:revert": "node -r ts-node/register src/database/run-migrations.ts revert"
+    "migrate:show": "node -r ./scripts/register-aliases.cjs -r ts-node/register src/database/run-migrations.ts show",
+    "migrate:run": "node -r ./scripts/register-aliases.cjs -r ts-node/register src/database/run-migrations.ts run",
+    "migrate:revert": "node -r ./scripts/register-aliases.cjs -r ts-node/register src/database/run-migrations.ts revert"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -79,6 +79,11 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "moduleNameMapper": {
+      "^@app/(.*)$": "<rootDir>/$1",
+      "^@database/(.*)$": "<rootDir>/database/$1",
+      "^@modules/(.*)$": "<rootDir>/modules/$1"
+    }
   }
 }

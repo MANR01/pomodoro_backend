@@ -12,11 +12,11 @@ import {
 
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 
-import { UsersService } from '../services/users/users.service';
+import { UsersService } from '@modules/users/services/users/users.service';
 
-import { CreateUserDto, UpdateUserDto } from '../dto/user.dto';
+import { CreateUserDto, UpdateUserDto } from '@modules/users/dto/user.dto';
 
-import { DevelopmentOnlyGuard } from '../../skills/guards/development-only.guard';
+import { DevelopmentOnlyGuard } from '@modules/skills/guards/development-only.guard';
 
 /** Rutas exclusivamente locales; sustituir por JWT y permisos antes de publicar. */
 @ApiTags('Usuarios')

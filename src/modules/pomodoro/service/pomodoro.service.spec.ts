@@ -6,15 +6,15 @@ import {
 
 import { DataSource, EntityManager } from 'typeorm';
 
-import { FocusSession } from '../../../../database/entities/focus-session.entity';
-import { Plant } from '../../../../database/entities/plant.entity';
-import { Skill } from '../../../../database/entities/skill.entity';
-import { User } from '../../../../database/entities/user.entity';
+import { FocusSession } from '@database/entities/focus-session.entity';
+import { Plant } from '@database/entities/plant.entity';
+import { Skill } from '@database/entities/skill.entity';
+import { User } from '@database/entities/user.entity';
 
-import { PlantStatus } from '../../../../database/enum/plant.status';
-import { SessionStatus } from '../../../../database/enum/sesion-status';
+import { PlantStatus } from '@database/enum/plant.status';
+import { SessionStatus } from '@database/enum/sesion-status';
 
-import { MAX_PAUSE_SECONDS } from '../../utils/pomodoro-time.utils';
+import { MAX_PAUSE_SECONDS } from '@modules/pomodoro/utils/pomodoro-time.utils';
 
 import { PomodoroService } from './pomodoro.service';
 
@@ -45,6 +45,7 @@ describe('PomodoroService', () => {
     species: string;
     status: PlantStatus;
     growthMinutes: number;
+    skillId: string;
   };
 
   const userRepo = { findOne: jest.fn() };
@@ -119,6 +120,7 @@ describe('PomodoroService', () => {
       id: plantId,
       userId,
       species: 'basic',
+      skillId,
       status: PlantStatus.ACTIVE,
       growthMinutes: 0,
     });
@@ -181,14 +183,26 @@ describe('PomodoroService', () => {
     expect(plantRepo.increment).toHaveBeenCalledTimes(1);
   });
 
-  it('crea una planta cuando no existe una activa', async () => {
+  it('rechaza iniciar sin una planta seleccionada para la skill', async () => {
     plantRepo.findOneBy.mockResolvedValueOnce(null);
-    plantRepo.save.mockImplementationOnce((plant: PlantFixture) =>
-      Promise.resolve({ ...plant, id: plantId }),
+    await expect(service.start(userId, { skillId })).rejects.toBeInstanceOf(
+      ConflictException,
     );
-    const session = await service.start(userId, { skillId });
-    expect(session.plantId).toBe(plantId);
-    expect(plantRepo.save).toHaveBeenCalledTimes(1);
+    expect(plantRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('rechaza iniciar cuando la planta activa es de otra skill', async () => {
+    plantRepo.findOneBy.mockResolvedValueOnce({
+      id: plantId,
+      userId,
+      species: 'basic',
+      skillId: 'b2e56fee-3bf1-497d-977b-f7f8725fa7bb',
+      status: PlantStatus.ACTIVE,
+      growthMinutes: 0,
+    });
+    await expect(service.start(userId, { skillId })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
   });
 
   it('devuelve el tiempo restante mientras corre el cronómetro', async () => {

@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 
-import { SkillsController } from './controller/skills.controller';
+import { SkillsController } from '@modules/skills/controller/skills.controller';
 
-import { SkillsService } from './service/skills.service';
+import { SkillsService } from '@modules/skills/service/skills.service';
 
-import { DevelopmentOnlyGuard } from './guards/development-only.guard';
+import { DevelopmentOnlyGuard } from '@modules/skills/guards/development-only.guard';
 
 @Module({
   controllers: [SkillsController],

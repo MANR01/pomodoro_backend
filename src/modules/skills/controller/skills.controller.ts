@@ -13,11 +13,11 @@ import {
 
 import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 
-import { SkillsService } from '../service/skills.service';
+import { SkillsService } from '@modules/skills/service/skills.service';
 
-import { CreateSkillDto, UpdateSkillDto } from '../dto/skill.dto';
+import { CreateSkillDto, UpdateSkillDto } from '@modules/skills/dto/skill.dto';
 
-import { DevelopmentOnlyGuard } from '../guards/development-only.guard';
+import { DevelopmentOnlyGuard } from '@modules/skills/guards/development-only.guard';
 
 /** DEV ONLY: Replace userId route parameter with req.user.id after JWT rollout. */
 @ApiTags('Skills')

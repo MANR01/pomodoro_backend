@@ -7,21 +7,21 @@ import {
 
 import { DataSource, EntityManager } from 'typeorm';
 
-import { FocusSession } from '../../../../database/entities/focus-session.entity';
-import { Plant } from '../../../../database/entities/plant.entity';
-import { Skill } from '../../../../database/entities/skill.entity';
-import { User } from '../../../../database/entities/user.entity';
+import { FocusSession } from '@database/entities/focus-session.entity';
+import { Plant } from '@database/entities/plant.entity';
+import { Skill } from '@database/entities/skill.entity';
+import { User } from '@database/entities/user.entity';
 
-import { PlantStatus } from '../../../../database/enum/plant.status';
-import { SessionStatus } from '../../../../database/enum/sesion-status';
+import { PlantStatus } from '@database/enum/plant.status';
+import { SessionStatus } from '@database/enum/sesion-status';
 
-import { StartPomodoroDto } from '../../dto/pomodoro.dto';
+import { StartPomodoroDto } from '@modules/pomodoro/dto/pomodoro.dto';
 
 import {
   MAX_PAUSE_SECONDS,
   calculateBreakMinutes,
   elapsedSeconds,
-} from '../../utils/pomodoro-time.utils';
+} from '@modules/pomodoro/utils/pomodoro-time.utils';
 
 @Injectable()
 export class PomodoroService {
@@ -139,21 +139,21 @@ export class PomodoroService {
 
       const plantRepo = manager.getRepository(Plant);
 
-      let plant = await plantRepo.findOneBy({
+      const plant = await plantRepo.findOneBy({
         userId,
         status: PlantStatus.ACTIVE,
       });
 
       if (!plant) {
-        plant = await plantRepo.save(
-          plantRepo.create({
-            userId,
-            species: 'basic',
-            status: PlantStatus.ACTIVE,
-            growthMinutes: 0,
-          }),
+        throw new ConflictException(
+          'Selecciona una planta antes de iniciar el Pomodoro',
         );
       }
+
+      if (plant.skillId !== skill.id) {
+        throw new ConflictException('La planta activa pertenece a otra skill');
+      }
+
       const startedAt = new Date();
       const plannedMinutes = dto.plannedMinutes ?? 25;
       return manager.getRepository(FocusSession).save(
