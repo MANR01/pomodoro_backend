@@ -79,4 +79,23 @@ describe('UsersController', () => {
     service.findOne.mockRejectedValue(error);
     await expect(controller.findOne(userId)).rejects.toBe(error);
   });
+
+  it('cubre el fallback de metadata si no hay tipo de servicio en runtime', () => {
+    const serviceModule = '@modules/users/services/users/users.service';
+    try {
+      jest.isolateModules(() => {
+        jest.doMock(serviceModule, () => ({ UsersService: undefined }));
+        const { UsersController: ControllerWithoutServiceMetadata } =
+          jest.requireActual<typeof import('./users.controller')>(
+            './users.controller',
+          );
+
+        expect(
+          new ControllerWithoutServiceMetadata(service as never),
+        ).toBeInstanceOf(ControllerWithoutServiceMetadata);
+      });
+    } finally {
+      jest.dontMock(serviceModule);
+    }
+  });
 });

@@ -35,22 +35,28 @@ export class AddPlantSelection1796570000000 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Revert only when the original one-active model can be represented.
+
     const rows: unknown = await queryRunner.query(`
-      SELECT COUNT(*)::integer AS total
-      FROM public.plants
-      WHERE is_selected = true AND status = 'completed'
-    `);
+  SELECT COUNT(*)::integer AS total
+  FROM public.plants
+  WHERE is_selected = true
+    AND status = 'completed'
+`);
+
+    const firstRow: unknown = Array.isArray(rows) ? rows[0] : undefined;
+
     if (
-      !Array.isArray(rows) ||
-      !rows[0] ||
-      typeof rows[0] !== 'object' ||
-      !('total' in rows[0]) ||
-      Number(rows[0].total) > 0
+      typeof firstRow !== 'object' ||
+      firstRow === null ||
+      !('total' in firstRow) ||
+      typeof firstRow.total !== 'number' ||
+      firstRow.total > 0
     ) {
       throw new Error(
         'No se puede revertir con una planta madura seleccionada',
       );
     }
+
     await queryRunner.query(
       'DROP INDEX IF EXISTS public.uq_plants_one_selected_per_user',
     );

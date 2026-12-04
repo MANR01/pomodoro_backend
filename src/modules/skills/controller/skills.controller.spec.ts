@@ -83,4 +83,23 @@ describe('SkillsController', () => {
     service.findOne.mockRejectedValue(error);
     await expect(controller.findOne(userId, skillId)).rejects.toBe(error);
   });
+
+  it('cubre el fallback de metadata si no hay tipo de servicio en runtime', () => {
+    const serviceModule = '@modules/skills/service/skills.service';
+    try {
+      jest.isolateModules(() => {
+        jest.doMock(serviceModule, () => ({ SkillsService: undefined }));
+        const { SkillsController: ControllerWithoutServiceMetadata } =
+          jest.requireActual<typeof import('./skills.controller')>(
+            './skills.controller',
+          );
+
+        expect(
+          new ControllerWithoutServiceMetadata(service as never),
+        ).toBeInstanceOf(ControllerWithoutServiceMetadata);
+      });
+    } finally {
+      jest.dontMock(serviceModule);
+    }
+  });
 });

@@ -10,6 +10,7 @@ import { SkillsModule } from '@modules/skills/skills.module';
 import { UsersModule } from '@modules/users/users.module';
 import { PomodoroModule } from '@modules/pomodoro/pomodoro.module';
 import { GardenModule } from '@modules/garden/garden.module';
+import { StatsModule } from '@modules/stats/stats.module';
 
 import { User } from '@database/entities/user.entity';
 import { Skill } from '@database/entities/skill.entity';
@@ -46,6 +47,7 @@ import { PlantSpecies } from '@database/entities/plant-species.entity';
     UsersModule,
     PomodoroModule,
     GardenModule,
+    StatsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
