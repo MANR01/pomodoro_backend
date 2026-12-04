@@ -61,6 +61,7 @@ describe('GardenService', () => {
     skillId,
     species: 'sunflower',
     status: PlantStatus.ACTIVE,
+    isSelected: true,
     growthMinutes: 60,
     skill,
     plantSpecies: species,
@@ -100,7 +101,7 @@ describe('GardenService', () => {
 
   it('crea la segunda planta en espera', async () => {
     plantRepo.find.mockResolvedValue([
-      plant({ skillId: 'another-skill', species: 'oak' }),
+      plant({ skillId: 'another-skill', species: 'oak', isSelected: true }),
     ]);
     const result = await service.create(userId, {
       skillId,
@@ -146,24 +147,25 @@ describe('GardenService', () => {
   });
 
   it('al activar otra planta, pone la actual en espera', async () => {
-    const target = plant({ status: PlantStatus.DORMANT });
+    const target = plant({ status: PlantStatus.DORMANT, isSelected: false });
     const current = plant({ id: 'other-id' });
     plantRepo.findOne.mockResolvedValue(target);
     plantRepo.findOneBy.mockResolvedValue(current);
     const result = await service.activate(userId, plantId);
     expect(current.status).toBe(PlantStatus.DORMANT);
+    expect(current.isSelected).toBe(false);
+    expect(target.isSelected).toBe(true);
     expect(target.status).toBe(PlantStatus.ACTIVE);
     expect(result.status).toBe(PlantStatus.ACTIVE);
     expect(plantRepo.save).toHaveBeenCalledTimes(2);
   });
 
-  it('no permite reactivar plantas maduras', async () => {
-    plantRepo.findOne.mockResolvedValue(
-      plant({ status: PlantStatus.COMPLETED }),
-    );
-    await expect(service.activate(userId, plantId)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+  it('permite seleccionar plantas maduras sin reabrir su crecimiento', async () => {
+    const mature = plant({ status: PlantStatus.COMPLETED, isSelected: false });
+    plantRepo.findOne.mockResolvedValue(mature);
+    const result = await service.activate(userId, plantId);
+    expect(result.status).toBe(PlantStatus.COMPLETED);
+    expect(result.isSelected).toBe(true);
   });
 
   it('devuelve el crecimiento calculado y sin superar el 100%', async () => {
@@ -197,7 +199,7 @@ describe('GardenService', () => {
       service.create(userId, { skillId, speciesCode: 'sunflower' }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
-  it('consulta planta activa y devuelve null cuando no existe', async () => {
+  it('consulta planta seleccionada y devuelve null cuando no existe', async () => {
     plantRepo.findOne.mockResolvedValue(plant());
     expect((await service.active(userId))?.status).toBe(PlantStatus.ACTIVE);
     plantRepo.findOne.mockResolvedValue(null);
@@ -237,5 +239,20 @@ describe('GardenService', () => {
     plantRepo.find.mockResolvedValue([plant({ growthMinutes: minutes })]);
     const [result] = await service.all(userId);
     expect(result.growth).toMatchObject({ stage, progressPercent: percent });
+  });
+
+  it('preserva estado completed al cambiar a otra planta', async () => {
+    const target = plant({ status: PlantStatus.DORMANT, isSelected: false });
+    const previous = plant({
+      id: 'previous',
+      status: PlantStatus.COMPLETED,
+      isSelected: true,
+    });
+    plantRepo.findOne.mockResolvedValue(target);
+    plantRepo.findOneBy.mockResolvedValue(previous);
+    const result = await service.activate(userId, plantId);
+    expect(previous.status).toBe(PlantStatus.COMPLETED);
+    expect(previous.isSelected).toBe(false);
+    expect(result.isSelected).toBe(true);
   });
 });

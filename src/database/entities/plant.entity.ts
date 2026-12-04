@@ -18,9 +18,9 @@ import { PlantSpecies } from './plant-species.entity';
 import { PlantStatus } from '@database/enum/plant.status';
 
 @Entity('plants')
-@Index('uq_plants_one_active_per_user', ['userId'], {
+@Index('uq_plants_one_selected_per_user', ['userId'], {
   unique: true,
-  where: "status = 'active'",
+  where: 'is_selected = true',
 })
 export class Plant {
   @PrimaryGeneratedColumn('uuid') id!: string;
@@ -36,6 +36,8 @@ export class Plant {
     default: PlantStatus.ACTIVE,
   })
   status!: PlantStatus;
+  @Column({ name: 'is_selected', type: 'boolean', default: false })
+  isSelected!: boolean;
   @Column({ name: 'growth_minutes', type: 'integer', default: 0 })
   growthMinutes!: number;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })

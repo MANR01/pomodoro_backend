@@ -46,6 +46,8 @@ describe('PomodoroService', () => {
     status: PlantStatus;
     growthMinutes: number;
     skillId: string;
+    isSelected: boolean;
+    plantSpecies: { targetMinutes: number };
   };
 
   const userRepo = { findOne: jest.fn() };
@@ -62,6 +64,7 @@ describe('PomodoroService', () => {
     create: jest.fn((plant: PlantFixture) => plant),
     save: jest.fn((plant: PlantFixture) => Promise.resolve(plant)),
     increment: jest.fn(),
+    findOne: jest.fn(),
   };
   const manager = {
     getRepository: (entity: unknown) => {
@@ -123,6 +126,18 @@ describe('PomodoroService', () => {
       skillId,
       status: PlantStatus.ACTIVE,
       growthMinutes: 0,
+      isSelected: true,
+      plantSpecies: { targetMinutes: 120 },
+    });
+    plantRepo.findOne.mockResolvedValue({
+      id: plantId,
+      userId,
+      skillId,
+      species: 'sunflower',
+      status: PlantStatus.ACTIVE,
+      growthMinutes: 0,
+      isSelected: true,
+      plantSpecies: { targetMinutes: 120 },
     });
   });
   afterEach(() => jest.useRealTimers());
@@ -180,7 +195,7 @@ describe('PomodoroService', () => {
     const session = await service.start(userId, { skillId });
     expect(oldSession.status).toBe(SessionStatus.COMPLETED);
     expect(session.status).toBe(SessionStatus.RUNNING);
-    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
+    expect(plantRepo.save).toHaveBeenCalledTimes(1);
   });
 
   it('rechaza iniciar sin una planta seleccionada para la skill', async () => {
@@ -199,6 +214,7 @@ describe('PomodoroService', () => {
       skillId: 'b2e56fee-3bf1-497d-977b-f7f8725fa7bb',
       status: PlantStatus.ACTIVE,
       growthMinutes: 0,
+      isSelected: true,
     });
     await expect(service.start(userId, { skillId })).rejects.toBeInstanceOf(
       ConflictException,
@@ -212,7 +228,7 @@ describe('PomodoroService', () => {
     const result = await service.getActive(userId);
     expect(result?.remainingSeconds).toBe(900);
     expect(result?.pauseRemainingSeconds).toBeNull();
-    expect(plantRepo.increment).not.toHaveBeenCalled();
+    expect(plantRepo.save).not.toHaveBeenCalled();
   });
 
   it('finaliza automáticamente al consultar tras cumplir el objetivo', async () => {
@@ -230,7 +246,7 @@ describe('PomodoroService', () => {
     );
     expect(session.creditedMinutes).toBe(25);
     await service.getActive(userId);
-    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
+    expect(plantRepo.save).toHaveBeenCalledTimes(1);
   });
 
   it('pausa después de diez minutos y reanuda sin acreditar la pausa', async () => {
@@ -244,7 +260,7 @@ describe('PomodoroService', () => {
     await service.resume(userId, sessionId);
     expect(session.status).toBe(SessionStatus.RUNNING);
     expect(session.endsAt).toEqual(new Date(baseTime.getTime() + 28 * 60_000));
-    expect(plantRepo.increment).not.toHaveBeenCalled();
+    expect(plantRepo.save).not.toHaveBeenCalled();
   });
 
   it('regulariza una pausa vencida como parcial y evita acreditarla dos veces', async () => {
@@ -259,7 +275,7 @@ describe('PomodoroService', () => {
     expect(first.status).toBe(SessionStatus.PARTIAL);
     expect(first.creditedMinutes).toBe(12);
     await service.resume(userId, sessionId);
-    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
+    expect(plantRepo.save).toHaveBeenCalledTimes(1);
   });
 
   it('finaliza anticipadamente y suma solo minutos efectivos', async () => {
@@ -270,10 +286,8 @@ describe('PomodoroService', () => {
     expect(result.session.status).toBe(SessionStatus.PARTIAL);
     expect(result.session.creditedMinutes).toBe(12);
     expect(result.recommendedBreakMinutes).toBe(5);
-    expect(plantRepo.increment).toHaveBeenCalledWith(
-      { id: plantId, userId },
-      'growthMinutes',
-      12,
+    expect(plantRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({ growthMinutes: 12 }),
     );
   });
 
@@ -293,7 +307,7 @@ describe('PomodoroService', () => {
     await service.cancel(userId, sessionId);
     expect(session.status).toBe(SessionStatus.CANCELLED);
     expect(session.creditedMinutes).toBe(0);
-    expect(plantRepo.increment).not.toHaveBeenCalled();
+    expect(plantRepo.save).not.toHaveBeenCalled();
     await expect(service.cancel(userId, sessionId)).rejects.toBeInstanceOf(
       NotFoundException,
     );
@@ -305,7 +319,7 @@ describe('PomodoroService', () => {
     jest.setSystemTime(new Date(baseTime.getTime() + 26 * 60_000));
     const result = await service.cancel(userId, sessionId);
     expect(result.status).toBe(SessionStatus.COMPLETED);
-    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
+    expect(plantRepo.save).toHaveBeenCalledTimes(1);
   });
 
   it('conserva complete() para compatibilidad sin duplicar los minutos', async () => {
@@ -317,6 +331,72 @@ describe('PomodoroService', () => {
     jest.setSystemTime(new Date(baseTime.getTime() + 26 * 60_000));
     await service.complete(userId, sessionId);
     await service.complete(userId, sessionId);
-    expect(plantRepo.increment).toHaveBeenCalledTimes(1);
+    expect(plantRepo.save).toHaveBeenCalledTimes(1);
+  });
+  it('limita el crecimiento al objetivo, sin recortar los minutos de la sesión', async () => {
+    const plant = {
+      id: plantId,
+      userId,
+      skillId,
+      species: 'sunflower',
+      status: PlantStatus.ACTIVE,
+      isSelected: true,
+      growthMinutes: 118,
+      plantSpecies: { targetMinutes: 120 },
+    };
+    plantRepo.findOne.mockResolvedValue(plant);
+    const session = makeSession({ plannedMinutes: 25 });
+    sessionRepo.findOneBy.mockResolvedValue(session);
+    jest.setSystemTime(new Date(baseTime.getTime() + 25 * 60_000));
+    const result = await service.complete(userId, sessionId);
+    expect(result.creditedMinutes).toBe(25);
+    expect(plant.growthMinutes).toBe(120);
+    expect(plant.status).toBe(PlantStatus.COMPLETED);
+    expect(plantRepo.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('permite seguir acumulando tiempo en una skill de planta madura seleccionada', async () => {
+    plantRepo.findOneBy.mockResolvedValue({
+      id: plantId,
+      userId,
+      skillId,
+      species: 'sunflower',
+      status: PlantStatus.COMPLETED,
+      isSelected: true,
+      growthMinutes: 120,
+    });
+    const planted = {
+      id: plantId,
+      userId,
+      skillId,
+      species: 'sunflower',
+      status: PlantStatus.COMPLETED,
+      isSelected: true,
+      growthMinutes: 120,
+      plantSpecies: { targetMinutes: 120 },
+    };
+    plantRepo.findOne.mockResolvedValue(planted);
+    const newSession = await service.start(userId, {
+      skillId,
+      plannedMinutes: 5,
+    });
+    expect(newSession.status).toBe(SessionStatus.RUNNING);
+    const running = makeSession({ plannedMinutes: 5 });
+    sessionRepo.findOneBy.mockResolvedValue(running);
+    jest.setSystemTime(new Date(baseTime.getTime() + 5 * 60_000));
+    const final = await service.complete(userId, sessionId);
+    expect(final.creditedMinutes).toBe(5);
+    expect(planted.growthMinutes).toBe(120);
+    expect(planted.status).toBe(PlantStatus.COMPLETED);
+  });
+
+  it('revierte el cierre si desaparece la planta asociada a la skill', async () => {
+    plantRepo.findOne.mockResolvedValue(null);
+    const running = makeSession();
+    sessionRepo.findOneBy.mockResolvedValue(running);
+    jest.setSystemTime(new Date(baseTime.getTime() + 25 * 60_000));
+    await expect(service.complete(userId, sessionId)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
   });
 });

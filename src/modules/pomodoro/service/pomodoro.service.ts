@@ -79,13 +79,7 @@ export class PomodoroService {
       session.segmentStartedAt = null;
       session.pausedAt = null;
       await manager.getRepository(FocusSession).save(session);
-      await manager
-        .getRepository(Plant)
-        .increment(
-          { id: session.plantId, userId: session.userId },
-          'growthMinutes',
-          session.creditedMinutes,
-        );
+      await this.creditPlant(manager, session, session.creditedMinutes);
     } else if (
       session.status === SessionStatus.PAUSED &&
       session.pausedAt &&
@@ -105,16 +99,44 @@ export class PomodoroService {
           : SessionStatus.CANCELLED;
       await manager.getRepository(FocusSession).save(session);
       if (session.creditedMinutes > 0) {
-        await manager
-          .getRepository(Plant)
-          .increment(
-            { id: session.plantId, userId: session.userId },
-            'growthMinutes',
-            session.creditedMinutes,
-          );
+        await this.creditPlant(manager, session, session.creditedMinutes);
       }
     }
     return session;
+  }
+
+  /**
+   * Credita el tiempo completo a la sesión, pero limita el crecimiento
+   * visual de la planta a la meta de su especie. Se ejecuta bajo bloqueo
+   * del usuario y dentro de la transacción de cierre de la sesión.
+   */
+  private async creditPlant(
+    manager: EntityManager,
+    session: FocusSession,
+    creditedMinutes: number,
+  ): Promise<void> {
+    if (creditedMinutes <= 0) return;
+    const plants = manager.getRepository(Plant);
+    const plant = await plants.findOne({
+      where: {
+        id: session.plantId,
+        userId: session.userId,
+        skillId: session.skillId,
+      },
+      relations: { plantSpecies: true },
+    });
+    if (!plant || !plant.plantSpecies) {
+      throw new ConflictException('No se encontró la planta de esta skill');
+    }
+    const target = plant.plantSpecies.targetMinutes;
+    plant.growthMinutes = Math.min(
+      target,
+      Math.max(0, plant.growthMinutes) + creditedMinutes,
+    );
+    if (plant.growthMinutes >= target) {
+      plant.status = PlantStatus.COMPLETED;
+    }
+    await plants.save(plant);
   }
 
   async start(userId: string, dto: StartPomodoroDto): Promise<FocusSession> {
@@ -141,7 +163,7 @@ export class PomodoroService {
 
       const plant = await plantRepo.findOneBy({
         userId,
-        status: PlantStatus.ACTIVE,
+        isSelected: true,
       });
 
       if (!plant) {
@@ -341,13 +363,7 @@ export class PomodoroService {
       session.segmentStartedAt = null;
       session.pausedAt = null;
       await repo.save(session);
-      await manager
-        .getRepository(Plant)
-        .increment(
-          { id: session.plantId, userId },
-          'growthMinutes',
-          creditedMinutes,
-        );
+      await this.creditPlant(manager, session, creditedMinutes);
       return {
         session,
         recommendedBreakMinutes: calculateBreakMinutes(creditedMinutes),

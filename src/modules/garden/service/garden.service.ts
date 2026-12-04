@@ -10,8 +10,10 @@ import { PlantSpecies } from '@database/entities/plant-species.entity';
 import { Skill } from '@database/entities/skill.entity';
 import { User } from '@database/entities/user.entity';
 import { FocusSession } from '@database/entities/focus-session.entity';
+
 import { PlantStatus } from '@database/enum/plant.status';
 import { SessionStatus } from '@database/enum/sesion-status';
+
 import { CreatePlantDto } from '@modules/garden/dto/create-plant.dto';
 
 @Injectable()
@@ -54,6 +56,7 @@ export class GardenService {
         targetMinutes,
       },
       status: plant.status,
+      isSelected: plant.isSelected,
       growth: {
         minutes: Math.min(plant.growthMinutes, targetMinutes),
         stage,
@@ -98,13 +101,14 @@ export class GardenService {
           'El jardín admite como máximo diez plantas',
         );
       }
-      const hasActive = existing.some((p) => p.status === PlantStatus.ACTIVE);
+      const hasSelected = existing.some((p) => p.isSelected);
       const plant = await plants.save(
         plants.create({
           userId,
           skillId: skill.id,
           species: species.code,
-          status: hasActive ? PlantStatus.DORMANT : PlantStatus.ACTIVE,
+          status: hasSelected ? PlantStatus.DORMANT : PlantStatus.ACTIVE,
+          isSelected: !hasSelected,
           growthMinutes: 0,
         }),
       );
@@ -125,7 +129,7 @@ export class GardenService {
 
   async active(userId: string) {
     const plant = await this.dataSource.getRepository(Plant).findOne({
-      where: { userId, status: PlantStatus.ACTIVE },
+      where: { userId, isSelected: true },
       relations: { skill: true, plantSpecies: true },
     });
     return plant ? this.toView(plant) : null;
@@ -140,11 +144,6 @@ export class GardenService {
         relations: { skill: true, plantSpecies: true },
       });
       if (!target) throw new NotFoundException('Planta no encontrada');
-      if (target.status === PlantStatus.COMPLETED) {
-        throw new ConflictException(
-          'Una planta madura permanece en el jardín, pero no se reactiva',
-        );
-      }
       if (target.skill.archivedAt) {
         throw new ConflictException('La skill está archivada');
       }
@@ -159,17 +158,23 @@ export class GardenService {
           'Finaliza o cancela el Pomodoro antes de cambiar de planta',
         );
       }
-      if (target.status === PlantStatus.ACTIVE) return this.toView(target);
+      if (target.isSelected) return this.toView(target);
       const current = await repo.findOneBy({
         userId,
         status: PlantStatus.ACTIVE,
       });
       // A single transaction + user lock keeps the unique active index valid.
       if (current) {
-        current.status = PlantStatus.DORMANT;
+        current.isSelected = false;
+        if (current.status === PlantStatus.ACTIVE) {
+          current.status = PlantStatus.DORMANT;
+        }
         await repo.save(current);
       }
-      target.status = PlantStatus.ACTIVE;
+      target.isSelected = true;
+      if (target.status === PlantStatus.DORMANT) {
+        target.status = PlantStatus.ACTIVE;
+      }
       await repo.save(target);
       return this.toView(target);
     });
