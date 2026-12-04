@@ -92,3 +92,134 @@ describe('UsersService', () => {
     expect(repo.delete).toHaveBeenCalledWith('u1');
   });
 });
+
+describe('UsersService - errores y validaciones adicionales', () => {
+  const repository = {
+    find: jest.fn(),
+    findOneBy: jest.fn(),
+    existsBy: jest.fn(),
+    save: jest.fn(),
+    create: jest.fn(),
+    delete: jest.fn(),
+  };
+  const service = new UsersService({
+    getRepository: () => repository,
+  } as never);
+  const user = {
+    id: 'other-user',
+    name: 'Ejemplo',
+    email: 'ejemplo@example.com',
+    passwordHash: 'hash-original',
+    isActive: true,
+    createdAt: new Date('2026-01-01'),
+    updatedAt: new Date('2026-01-02'),
+  };
+  beforeEach(() => {
+    jest.clearAllMocks();
+    repository.findOneBy.mockResolvedValue({ ...user });
+    repository.existsBy.mockResolvedValue(false);
+    repository.create.mockImplementation((x: unknown) => x);
+    repository.save.mockImplementation((x: Record<string, unknown>) =>
+      Promise.resolve({ ...user, ...x }),
+    );
+  });
+
+  it('encuentra y sanitiza usuario existente', async () => {
+    const result = await service.findOne('other-user');
+    expect(result.email).toBe(user.email);
+    expect(result).not.toHaveProperty('passwordHash');
+  });
+  it('rechaza email duplicado antes de crear', async () => {
+    repository.existsBy.mockResolvedValue(true);
+    await expect(
+      service.create({
+        name: 'A',
+        email: 'A@EXAMPLE.COM',
+        password: 'password-valid-12',
+      }),
+    ).rejects.toHaveProperty('status', 409);
+    expect(repository.existsBy).toHaveBeenCalledWith({
+      email: 'a@example.com',
+    });
+  });
+  it('crea un usuario normalizando email y evitando exponer hash', async () => {
+    const dto = {
+      name: '  Prueba ',
+      email: ' TEST@EXAMPLE.COM ',
+      password: 'correct-password-12',
+    };
+    const result = await service.create(dto);
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Prueba', email: 'test@example.com' }),
+    );
+    const created: unknown = (
+      repository.create.mock.calls as unknown[][]
+    )[0]?.[0];
+    expect(typeof (created as { passwordHash?: unknown }).passwordHash).toBe(
+      'string',
+    );
+    expect(result).not.toHaveProperty('passwordHash');
+  });
+  it('convierte violación de unicidad de PostgreSQL en 409 al crear', async () => {
+    repository.save.mockRejectedValue({ code: '23505' });
+    await expect(
+      service.create({
+        name: 'Prueba',
+        email: 'x@example.com',
+        password: 'correct-password-12',
+      }),
+    ).rejects.toHaveProperty('status', 409);
+  });
+  it('propaga errores no relacionados a unicidad', async () => {
+    repository.save.mockRejectedValue(new Error('Sin conexión'));
+    await expect(
+      service.create({
+        name: 'Prueba',
+        email: 'x@example.com',
+        password: 'correct-password-12',
+      }),
+    ).rejects.toThrow('Sin conexión');
+  });
+  it('rechaza actualizar usuario inexistente', async () => {
+    repository.findOneBy.mockResolvedValue(null);
+    await expect(
+      service.update('missing', { name: 'Cambio' }),
+    ).rejects.toHaveProperty('status', 404);
+  });
+  it('normaliza email y actualiza contraseña', async () => {
+    await service.update(user.id, {
+      email: ' NEW@EXAMPLE.COM ',
+      password: 'different-password-12',
+    });
+    expect(repository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'new@example.com' }),
+    );
+    const saved: unknown = (repository.save.mock.calls as unknown[][])[0]?.[0];
+    expect(typeof (saved as { passwordHash?: unknown }).passwordHash).toBe(
+      'string',
+    );
+  });
+  it('convierte colisión de email en error 409 al actualizar', async () => {
+    repository.save.mockRejectedValue({ code: '23505' });
+    await expect(
+      service.update(user.id, { email: 'other@example.com' }),
+    ).rejects.toHaveProperty('status', 409);
+  });
+  it('propaga otros fallos al actualizar', async () => {
+    repository.save.mockRejectedValue(new Error('No disponible'));
+    await expect(service.update(user.id, { name: 'Nuevo' })).rejects.toThrow(
+      'No disponible',
+    );
+  });
+  it('rechaza eliminar usuario inexistente', async () => {
+    repository.findOneBy.mockResolvedValue(null);
+    await expect(service.delete('missing')).rejects.toHaveProperty(
+      'status',
+      404,
+    );
+  });
+  it('rechaza eliminar si la fila desapareció', async () => {
+    repository.delete.mockResolvedValue({ affected: 0 });
+    await expect(service.delete(user.id)).rejects.toHaveProperty('status', 404);
+  });
+});

@@ -17,12 +17,13 @@ export class AddDormantPlantStatus1796490000000 implements MigrationInterface {
     const rows: unknown = await queryRunner.query(
       "SELECT COUNT(*)::integer AS total FROM public.plants WHERE status = 'dormant'",
     );
+    const firstRow: unknown = Array.isArray(rows) ? rows[0] : undefined;
     if (
-      !Array.isArray(rows) ||
-      typeof rows[0] !== 'object' ||
-      rows[0] === null ||
-      !('total' in rows[0]) ||
-      Number(rows[0].total) > 0
+      typeof firstRow !== 'object' ||
+      firstRow === null ||
+      !('total' in firstRow) ||
+      typeof firstRow.total !== 'number' ||
+      firstRow.total > 0
     ) {
       throw new Error('No se puede revertir: hay plantas en espera (dormant)');
     }

@@ -29,11 +29,13 @@ describe('GardenService', () => {
     findOne: jest.fn(),
     findOneBy: jest.fn(),
     create: jest.fn((value: unknown) => value),
-    save: jest.fn(async (value: Record<string, unknown>) => ({
-      id: plantId,
-      createdAt: new Date(),
-      ...value,
-    })),
+    save: jest.fn((value: Record<string, unknown>) =>
+      Promise.resolve({
+        id: plantId,
+        createdAt: new Date(),
+        ...value,
+      }),
+    ),
   };
   const focusRepo = { findOne: jest.fn() };
   const manager = {
@@ -173,5 +175,67 @@ describe('GardenService', () => {
       remainingMinutes: 0,
       stage: 'mature',
     });
+  });
+
+  it('rechaza usuarios inexistentes o inactivos', async () => {
+    userRepo.findOne.mockResolvedValue(null);
+    await expect(
+      service.create(userId, { skillId, speciesCode: 'sunflower' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    userRepo.findOne.mockResolvedValue({ id: userId, isActive: false });
+    await expect(
+      service.create(userId, { skillId, speciesCode: 'sunflower' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+  it('rechaza once plantas aun sin especies duplicadas', async () => {
+    plantRepo.find.mockResolvedValue(
+      Array.from({ length: 10 }, (_, i) =>
+        plant({ skillId: `skill-${i}`, species: `species-${i}` }),
+      ),
+    );
+    await expect(
+      service.create(userId, { skillId, speciesCode: 'sunflower' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+  it('consulta planta activa y devuelve null cuando no existe', async () => {
+    plantRepo.findOne.mockResolvedValue(plant());
+    expect((await service.active(userId))?.status).toBe(PlantStatus.ACTIVE);
+    plantRepo.findOne.mockResolvedValue(null);
+    expect(await service.active(userId)).toBeNull();
+  });
+  it('rechaza activar una planta ajena o inexistente', async () => {
+    plantRepo.findOne.mockResolvedValue(null);
+    await expect(service.activate(userId, plantId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+  it('rechaza activar planta de una skill archivada', async () => {
+    plantRepo.findOne.mockResolvedValue(
+      plant({
+        status: PlantStatus.DORMANT,
+        skill: { ...skill, archivedAt: new Date() },
+      }),
+    );
+    await expect(service.activate(userId, plantId)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+  it('devuelve sin cambios la planta que ya está seleccionada', async () => {
+    const selected = plant();
+    plantRepo.findOne.mockResolvedValue(selected);
+    expect((await service.activate(userId, plantId)).status).toBe(
+      PlantStatus.ACTIVE,
+    );
+    expect(plantRepo.save).not.toHaveBeenCalled();
+  });
+  it.each([
+    [0, 'seed', 0],
+    [30, 'sprout', 25],
+    [60, 'young', 50],
+    [120, 'mature', 100],
+  ])('calcula etapa para %i minutos', async (minutes, stage, percent) => {
+    plantRepo.find.mockResolvedValue([plant({ growthMinutes: minutes })]);
+    const [result] = await service.all(userId);
+    expect(result.growth).toMatchObject({ stage, progressPercent: percent });
   });
 });

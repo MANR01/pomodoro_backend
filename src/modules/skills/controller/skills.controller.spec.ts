@@ -1,31 +1,86 @@
-jest.mock('../guards/development-only.guard', () => ({
+jest.mock('@modules/skills/guards/development-only.guard', () => ({
   DevelopmentOnlyGuard: class DevelopmentOnlyGuard {},
 }));
 
+import { NotFoundException } from '@nestjs/common';
 import { SkillsController } from './skills.controller';
 
 describe('SkillsController', () => {
   const userId = '8b95718e-5c93-4326-a9cc-8852995fd61d';
+  const skillId = 'cb7d4804-0b41-4cb0-9621-91b30c313a67';
 
-  it('resolves the created skill before returning it', async () => {
-    const skill = { id: 'skill-1', name: 'Leer' };
-    const skills = { create: jest.fn().mockResolvedValue(skill) };
-    const controller = new SkillsController(skills as never);
+  const service = {
+    create: jest.fn(),
+    findAll: jest.fn(),
+    findOne: jest.fn(),
+    update: jest.fn(),
+    archive: jest.fn(),
+  };
+  const controller = new SkillsController(service as never);
 
-    await expect(controller.create(userId, { name: 'Leer' })).resolves.toEqual({
+  beforeEach(() => jest.clearAllMocks());
+
+  it('crea una skill y devuelve el contrato HTTP esperado', async () => {
+    const dto = { name: 'Leer' };
+    const skill = { id: skillId, ...dto };
+    service.create.mockResolvedValue(skill);
+
+    await expect(controller.create(userId, dto)).resolves.toEqual({
       message: 'Skill creada',
       data: skill,
     });
+    expect(service.create).toHaveBeenCalledWith(userId, dto);
   });
 
-  it('resolves the skill list before returning it', async () => {
-    const skillList = [{ id: 'skill-1', name: 'Leer' }];
-    const skills = { findAll: jest.fn().mockResolvedValue(skillList) };
-    const controller = new SkillsController(skills as never);
+  it.each([undefined, false, true])(
+    'lista skills con includeArchived=%s',
+    async (includeArchived) => {
+      const list = [{ id: skillId, name: 'Leer' }];
+      service.findAll.mockResolvedValue(list);
+      await expect(
+        controller.findAll(userId, includeArchived),
+      ).resolves.toEqual({
+        message: 'Skills encontradas',
+        data: list,
+      });
+      expect(service.findAll).toHaveBeenCalledWith(userId, includeArchived);
+    },
+  );
 
-    await expect(controller.findAll(userId)).resolves.toEqual({
-      message: 'Skills encontradas',
-      data: skillList,
+  it('consulta una skill por ID', async () => {
+    const skill = { id: skillId, name: 'Leer' };
+    service.findOne.mockResolvedValue(skill);
+    await expect(controller.findOne(userId, skillId)).resolves.toEqual({
+      message: 'Skill encontrada',
+      data: skill,
     });
+    expect(service.findOne).toHaveBeenCalledWith(userId, skillId);
+  });
+
+  it('actualiza una skill con el DTO proporcionado', async () => {
+    const dto = { name: 'Lectura diaria' };
+    const skill = { id: skillId, ...dto };
+    service.update.mockResolvedValue(skill);
+    await expect(controller.update(userId, skillId, dto)).resolves.toEqual({
+      message: 'Skill actualizada',
+      data: skill,
+    });
+    expect(service.update).toHaveBeenCalledWith(userId, skillId, dto);
+  });
+
+  it('archiva una skill conservando el registro', async () => {
+    const skill = { id: skillId, archivedAt: new Date() };
+    service.archive.mockResolvedValue(skill);
+    await expect(controller.archive(userId, skillId)).resolves.toEqual({
+      message: 'Skill archivada',
+      data: skill,
+    });
+    expect(service.archive).toHaveBeenCalledWith(userId, skillId);
+  });
+
+  it('propaga errores del servicio', async () => {
+    const error = new NotFoundException('Skill no encontrada');
+    service.findOne.mockRejectedValue(error);
+    await expect(controller.findOne(userId, skillId)).rejects.toBe(error);
   });
 });
