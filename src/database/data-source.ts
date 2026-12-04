@@ -13,6 +13,7 @@ import { InitialSchema1795730000000 } from '@database/migrations/1795730000000-I
 import { AddPomodoroPause1796324018572 } from '@database/migrations/1796324018572-AddPomodoroPause';
 import { AddPomodoroActiveIndex1796324111981 } from '@database/migrations/1796324111981-AddPomodoroActiveIndex';
 import { AddGardenSpeciesAndSkill1796403532972 } from '@database/migrations/1796403532972-AddGardenSpeciesAndSkill';
+import { AddDormantPlantStatus1796490000000 } from '@database/migrations/1796490000000-AddDormantPlantStatus';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -27,6 +28,7 @@ export const AppDataSource = new DataSource({
     AddPomodoroPause1796324018572,
     AddPomodoroActiveIndex1796324111981,
     AddGardenSpeciesAndSkill1796403532972,
+    AddDormantPlantStatus1796490000000,
   ],
   migrationsTransactionMode: 'each',
   synchronize: false,

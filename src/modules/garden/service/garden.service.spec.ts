@@ -1,0 +1,177 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { FocusSession } from '@database/entities/focus-session.entity';
+import { Plant } from '@database/entities/plant.entity';
+import { PlantSpecies } from '@database/entities/plant-species.entity';
+import { Skill } from '@database/entities/skill.entity';
+import { User } from '@database/entities/user.entity';
+import { PlantStatus } from '@database/enum/plant.status';
+import { GardenService } from './garden.service';
+
+describe('GardenService', () => {
+  const userId = 'fa96e6d0-7b22-4cda-a18f-5c65cb545b4c';
+  const skillId = '9f0ab690-a4db-4f5c-a371-71b0d63fd691';
+  const plantId = '5d96255c-a2da-429d-a1aa-8328d6f4fd30';
+  const skill = { id: skillId, userId, name: 'Lectura', archivedAt: null };
+  const species = {
+    code: 'sunflower',
+    name: 'Girasol',
+    description: null,
+    targetMinutes: 120,
+    isActive: true,
+    sortOrder: 1,
+  };
+  const userRepo = { findOne: jest.fn() };
+  const skillRepo = { findOneBy: jest.fn() };
+  const speciesRepo = { findOneBy: jest.fn(), find: jest.fn() };
+  const plantRepo = {
+    find: jest.fn(),
+    findOne: jest.fn(),
+    findOneBy: jest.fn(),
+    create: jest.fn((value: unknown) => value),
+    save: jest.fn(async (value: Record<string, unknown>) => ({
+      id: plantId,
+      createdAt: new Date(),
+      ...value,
+    })),
+  };
+  const focusRepo = { findOne: jest.fn() };
+  const manager = {
+    getRepository: (entity: unknown) => {
+      if (entity === User) return userRepo;
+      if (entity === Skill) return skillRepo;
+      if (entity === PlantSpecies) return speciesRepo;
+      if (entity === Plant) return plantRepo;
+      if (entity === FocusSession) return focusRepo;
+      throw new Error('Unexpected repository');
+    },
+  };
+  const dataSource = {
+    transaction: async (
+      callback: (value: typeof manager) => Promise<unknown>,
+    ) => callback(manager),
+    getRepository: (entity: unknown) => manager.getRepository(entity),
+  };
+  const service = new GardenService(dataSource as unknown as DataSource);
+  const plant = (values: Record<string, unknown> = {}) => ({
+    id: plantId,
+    userId,
+    skillId,
+    species: 'sunflower',
+    status: PlantStatus.ACTIVE,
+    growthMinutes: 60,
+    skill,
+    plantSpecies: species,
+    createdAt: new Date(),
+    ...values,
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    userRepo.findOne.mockResolvedValue({ id: userId, isActive: true });
+    skillRepo.findOneBy.mockResolvedValue(skill);
+    speciesRepo.findOneBy.mockResolvedValue(species);
+    speciesRepo.find.mockResolvedValue([species]);
+    plantRepo.find.mockResolvedValue([]);
+    plantRepo.findOne.mockResolvedValue(null);
+    plantRepo.findOneBy.mockResolvedValue(null);
+    focusRepo.findOne.mockResolvedValue(null);
+  });
+
+  it('expone solo especies habilitadas ordenadas', async () => {
+    expect(await service.species()).toEqual([species]);
+    expect(speciesRepo.find).toHaveBeenCalledWith({
+      where: { isActive: true },
+      order: { sortOrder: 'ASC' },
+    });
+  });
+
+  it('crea la primera planta activa asociada a una skill', async () => {
+    const result = await service.create(userId, {
+      skillId,
+      speciesCode: 'sunflower',
+    });
+    expect(result.status).toBe(PlantStatus.ACTIVE);
+    expect(result.skill.name).toBe('Lectura');
+    expect(result.growth.progressPercent).toBe(0);
+  });
+
+  it('crea la segunda planta en espera', async () => {
+    plantRepo.find.mockResolvedValue([
+      plant({ skillId: 'another-skill', species: 'oak' }),
+    ]);
+    const result = await service.create(userId, {
+      skillId,
+      speciesCode: 'sunflower',
+    });
+    expect(result.status).toBe(PlantStatus.DORMANT);
+  });
+
+  it('impide duplicar una skill', async () => {
+    plantRepo.find.mockResolvedValue([plant()]);
+    await expect(
+      service.create(userId, { skillId, speciesCode: 'orchid' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('impide repetir especie', async () => {
+    plantRepo.find.mockResolvedValue([plant({ skillId: 'another-skill' })]);
+    await expect(
+      service.create(userId, { skillId, speciesCode: 'sunflower' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rechaza especies no elegibles', async () => {
+    speciesRepo.findOneBy.mockResolvedValue(null);
+    await expect(
+      service.create(userId, { skillId, speciesCode: 'basic' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('impide asignar planta a una skill archivada', async () => {
+    skillRepo.findOneBy.mockResolvedValue({ ...skill, archivedAt: new Date() });
+    await expect(
+      service.create(userId, { skillId, speciesCode: 'sunflower' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('no activa otra planta mientras hay Pomodoro abierto', async () => {
+    plantRepo.findOne.mockResolvedValue(plant({ status: PlantStatus.DORMANT }));
+    focusRepo.findOne.mockResolvedValue({ status: 'paused' });
+    await expect(service.activate(userId, plantId)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('al activar otra planta, pone la actual en espera', async () => {
+    const target = plant({ status: PlantStatus.DORMANT });
+    const current = plant({ id: 'other-id' });
+    plantRepo.findOne.mockResolvedValue(target);
+    plantRepo.findOneBy.mockResolvedValue(current);
+    const result = await service.activate(userId, plantId);
+    expect(current.status).toBe(PlantStatus.DORMANT);
+    expect(target.status).toBe(PlantStatus.ACTIVE);
+    expect(result.status).toBe(PlantStatus.ACTIVE);
+    expect(plantRepo.save).toHaveBeenCalledTimes(2);
+  });
+
+  it('no permite reactivar plantas maduras', async () => {
+    plantRepo.findOne.mockResolvedValue(
+      plant({ status: PlantStatus.COMPLETED }),
+    );
+    await expect(service.activate(userId, plantId)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('devuelve el crecimiento calculado y sin superar el 100%', async () => {
+    plantRepo.find.mockResolvedValue([plant({ growthMinutes: 200 })]);
+    const [result] = await service.all(userId);
+    expect(result.growth).toMatchObject({
+      progressPercent: 100,
+      minutes: 120,
+      remainingMinutes: 0,
+      stage: 'mature',
+    });
+  });
+});
