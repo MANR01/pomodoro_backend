@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 import { FocusSession } from '@database/entities/focus-session.entity';
@@ -53,6 +53,17 @@ describe('StatsService', () => {
     findOne: jest.fn(),
   };
 
+  const dailyQueryBuilder = {
+    select: jest.fn().mockReturnThis(),
+    addSelect: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    setParameters: jest.fn().mockReturnThis(),
+    groupBy: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    getRawMany: jest.fn(),
+  };
+
   const dataSource = {
     getRepository: jest.fn((entity: unknown) => {
       if (entity === User) return userRepo;
@@ -98,6 +109,9 @@ describe('StatsService', () => {
       averageFocusedMinutes: null,
       lastFinishedAt: null,
     });
+
+    sessionRepo.createQueryBuilder.mockReturnValue(detailQueryBuilder);
+    dailyQueryBuilder.getRawMany.mockResolvedValue([]);
   });
 
   it('debe estar definido', () => {
@@ -351,6 +365,139 @@ describe('StatsService', () => {
       await expect(
         service.getSkillDetail(userId, skillId),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('SQL de estadísticas', () => {
+    const selectedSql = (
+      selectMock: jest.Mock,
+      addSelectMock: jest.Mock,
+    ): string => {
+      const calls = [
+        ...(selectMock.mock.calls as unknown[][]),
+        ...(addSelectMock.mock.calls as unknown[][]),
+      ];
+
+      return calls
+        .map((args) => args[0])
+        .filter((value): value is string => typeof value === 'string')
+        .join(' ');
+    };
+
+    it('usa columnas SQL reales en las agregaciones por skill', async () => {
+      await service.getSkills(userId);
+
+      const sql = selectedSql(queryBuilder.select, queryBuilder.addSelect);
+      expect(sql).toContain('"session"."credited_minutes"');
+      expect(sql).toContain('"session"."status"');
+      expect(sql).not.toContain('session.creditedMinutes');
+    });
+
+    it('usa columnas SQL reales en el detalle de la skill', async () => {
+      await service.getSkillDetail(
+        userId,
+        'd1425ed1-0287-467f-b32c-697c62b055ce',
+      );
+
+      const sql = selectedSql(
+        detailQueryBuilder.select,
+        detailQueryBuilder.addSelect,
+      );
+      expect(sql).toContain('"session"."credited_minutes"');
+      expect(sql).toContain('"session"."finished_at"');
+      expect(sql).not.toContain('session.creditedMinutes');
+    });
+
+    it('usa columnas SQL reales en la actividad diaria', async () => {
+      sessionRepo.createQueryBuilder.mockReturnValue(dailyQueryBuilder);
+      await service.getDaily(userId, '2026-12-01', '2026-12-07');
+
+      const sql = selectedSql(
+        dailyQueryBuilder.select,
+        dailyQueryBuilder.addSelect,
+      );
+      expect(sql).toContain('"session"."credited_minutes"');
+      expect(sql).toContain('"session"."finished_at"');
+      expect(sql).not.toContain('session.creditedMinutes');
+    });
+  });
+
+  describe('getDaily', () => {
+    beforeEach(() => {
+      sessionRepo.createQueryBuilder.mockReturnValue(dailyQueryBuilder);
+    });
+
+    it('incluye días sin actividad con cero minutos', async () => {
+      dailyQueryBuilder.getRawMany.mockResolvedValue([
+        {
+          day: '2026-12-03',
+          focusedMinutes: '5',
+          completedSessions: '2',
+          partialSessions: '1',
+          cancelledSessions: '3',
+        },
+        {
+          day: '2026-12-04',
+          focusedMinutes: '45',
+          completedSessions: '1',
+          partialSessions: '0',
+          cancelledSessions: '0',
+        },
+      ]);
+
+      const result = await service.getDaily(userId, '2026-12-02', '2026-12-05');
+
+      expect(result.totalFocusedMinutes).toBe(50);
+      expect(result.timeZone).toBe('America/Mexico_City');
+      expect(result.days).toHaveLength(4);
+
+      expect(result.days[0]).toEqual({
+        date: '2026-12-02',
+        focusedMinutes: 0,
+        completedSessions: 0,
+        partialSessions: 0,
+        cancelledSessions: 0,
+      });
+
+      expect(result.days[1].focusedMinutes).toBe(5);
+      expect(result.days[2].focusedMinutes).toBe(45);
+      expect(result.days[3].focusedMinutes).toBe(0);
+    });
+
+    it('devuelve cero cuando no existen sesiones', async () => {
+      const result = await service.getDaily(userId, '2026-12-01', '2026-12-03');
+
+      expect(result.totalFocusedMinutes).toBe(0);
+      expect(result.days).toHaveLength(3);
+      expect(result.days.every((day) => day.focusedMinutes === 0)).toBe(true);
+    });
+
+    it('rechaza una fecha inexistente', async () => {
+      await expect(
+        service.getDaily(userId, '2026-02-30', '2026-03-02'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('rechaza un rango invertido', async () => {
+      await expect(
+        service.getDaily(userId, '2026-12-08', '2026-12-01'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('rechaza rangos superiores a 90 días', async () => {
+      await expect(
+        service.getDaily(userId, '2026-01-01', '2026-07-01'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('rechaza un usuario inexistente', async () => {
+      userRepo.findOneBy.mockResolvedValue(null);
+
+      await expect(
+        service.getDaily(userId, '2026-12-01', '2026-12-07'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(sessionRepo.createQueryBuilder).not.toHaveBeenCalled();
     });
   });
 });

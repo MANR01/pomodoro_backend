@@ -14,6 +14,8 @@ describe('StatsController', () => {
   const statsService = {
     getSummary: jest.fn(),
     getSkills: jest.fn(),
+    getSkillDetail: jest.fn(),
+    getDaily: jest.fn(),
   };
 
   const controller = new StatsController(
@@ -94,5 +96,30 @@ describe('StatsController', () => {
     } finally {
       jest.dontMock(serviceModule);
     }
+  });
+
+  it('devuelve la actividad diaria', async () => {
+    const daily = {
+      from: '2026-12-01',
+      to: '2026-12-07',
+      timeZone: 'America/Mexico_City',
+      totalFocusedMinutes: 50,
+      days: [],
+    };
+
+    statsService.getDaily.mockResolvedValue(daily);
+
+    await expect(
+      controller.daily(userId, '2026-12-01', '2026-12-07'),
+    ).resolves.toEqual({
+      message: 'Actividad diaria consultada',
+      data: daily,
+    });
+
+    expect(statsService.getDaily).toHaveBeenCalledWith(
+      userId,
+      '2026-12-01',
+      '2026-12-07',
+    );
   });
 });

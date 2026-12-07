@@ -3,9 +3,10 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 
 import { DevelopmentOnlyGuard } from '@modules/skills/guards/development-only.guard';
 
@@ -55,6 +56,35 @@ export class StatsController {
 
     return {
       message: 'Detalle de estadísticas de la skill consultado',
+      data,
+    };
+  }
+
+  @Get('daily')
+  @ApiOperation({
+    summary: 'Consultar actividad diaria del usuario',
+  })
+  @ApiQuery({
+    name: 'from',
+    required: false,
+    example: '2026-12-01',
+    description: 'Fecha inicial YYYY-MM-DD',
+  })
+  @ApiQuery({
+    name: 'to',
+    required: false,
+    example: '2026-12-07',
+    description: 'Fecha final YYYY-MM-DD',
+  })
+  async daily(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const data = await this.statsService.getDaily(userId, from, to);
+
+    return {
+      message: 'Actividad diaria consultada',
       data,
     };
   }

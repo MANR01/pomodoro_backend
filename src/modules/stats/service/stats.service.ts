@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { DataSource } from 'typeorm';
 
@@ -10,16 +14,18 @@ import { Plant } from '@database/entities/plant.entity';
 import { SessionStatus } from '@database/enum/sesion-status';
 
 import { SkillStatsRow } from '@modules/stats/interfaces/skill-stats-row.interface';
+import { SkillDetailStatsRow } from '@modules/stats/interfaces/skill-detail-stats-row';
+import { DailyStatsRow } from '@modules/stats/interfaces/daily-stats-row';
 
-interface SkillDetailStatsRow {
-  totalFocusedMinutes: string;
-  completedSessions: string;
-  partialSessions: string;
-  cancelledSessions: string;
-  totalSessions: string;
-  averageFocusedMinutes: string | null;
-  lastFinishedAt: Date | string | null;
-}
+import {
+  parseStatsDate,
+  formatStatsDate,
+  addStatsDays,
+  getMexicoToday,
+  DAY_MS,
+  STATS_TIME_ZONE,
+  MAX_DAILY_RANGE,
+} from '@modules/stats/service/dates-format/dates';
 
 @Injectable()
 export class StatsService {
@@ -82,50 +88,50 @@ export class StatsService {
       .leftJoin(
         FocusSession,
         'session',
-        'session.skillId = skill.id AND session.userId = :userId',
+        '"session"."skill_id" = "skill"."id" AND "session"."user_id" = :userId',
         { userId },
       )
-      .select('skill.id', 'skillId')
-      .addSelect('skill.name', 'name')
-      .addSelect('skill.archivedAt', 'archivedAt')
+      .select('"skill"."id"', 'skillId')
+      .addSelect('"skill"."name"', 'name')
+      .addSelect('"skill"."archived_at"', 'archivedAt')
       .addSelect(
         `COALESCE(
-        SUM(session.creditedMinutes) FILTER (
-          WHERE session.status IN (:...creditedStatuses)
+        SUM("session"."credited_minutes") FILTER (
+          WHERE "session"."status" IN (:...creditedStatuses)
         ), 0
       )`,
         'totalFocusedMinutes',
       )
       .addSelect(
-        `COUNT(session.id) FILTER (
-        WHERE session.status = :completed
+        `COUNT("session"."id") FILTER (
+        WHERE "session"."status" = :completed
       )`,
         'completedSessions',
       )
       .addSelect(
-        `COUNT(session.id) FILTER (
-        WHERE session.status = :partial
+        `COUNT("session"."id") FILTER (
+        WHERE "session"."status" = :partial
       )`,
         'partialSessions',
       )
       .addSelect(
-        `COUNT(session.id) FILTER (
-        WHERE session.status = :cancelled
+        `COUNT("session"."id") FILTER (
+        WHERE "session"."status" = :cancelled
       )`,
         'cancelledSessions',
       )
-      .addSelect('COUNT(session.id)', 'totalSessions')
-      .where('skill.userId = :userId', { userId })
+      .addSelect('COUNT("session"."id")', 'totalSessions')
+      .where('"skill"."user_id" = :userId', { userId })
       .setParameters({
         creditedStatuses: [SessionStatus.COMPLETED, SessionStatus.PARTIAL],
         completed: SessionStatus.COMPLETED,
         partial: SessionStatus.PARTIAL,
         cancelled: SessionStatus.CANCELLED,
       })
-      .groupBy('skill.id')
-      .addGroupBy('skill.name')
-      .addGroupBy('skill.archivedAt')
-      .orderBy('skill.name', 'ASC')
+      .groupBy('"skill"."id"')
+      .addGroupBy('"skill"."name"')
+      .addGroupBy('"skill"."archived_at"')
+      .orderBy('"skill"."name"', 'ASC')
       .getRawMany<SkillStatsRow>();
 
     return rows.map((row) => ({
@@ -166,40 +172,40 @@ export class StatsService {
       .createQueryBuilder('session')
       .select(
         `COALESCE(
-        SUM(session.creditedMinutes) FILTER (
-          WHERE session.status IN (:...creditedStatuses)
+        SUM("session"."credited_minutes") FILTER (
+          WHERE "session"."status" IN (:...creditedStatuses)
         ), 0
       )`,
         'totalFocusedMinutes',
       )
       .addSelect(
         `COUNT(*) FILTER (
-        WHERE session.status = :completed
+        WHERE "session"."status" = :completed
       )`,
         'completedSessions',
       )
       .addSelect(
         `COUNT(*) FILTER (
-        WHERE session.status = :partial
+        WHERE "session"."status" = :partial
       )`,
         'partialSessions',
       )
       .addSelect(
         `COUNT(*) FILTER (
-        WHERE session.status = :cancelled
+        WHERE "session"."status" = :cancelled
       )`,
         'cancelledSessions',
       )
       .addSelect('COUNT(*)', 'totalSessions')
       .addSelect(
-        `AVG(NULLIF(session.creditedMinutes, 0)) FILTER (
-        WHERE session.status IN (:...creditedStatuses)
+        `AVG(NULLIF("session"."credited_minutes", 0)) FILTER (
+        WHERE "session"."status" IN (:...creditedStatuses)
       )`,
         'averageFocusedMinutes',
       )
-      .addSelect('MAX(session.finishedAt)', 'lastFinishedAt')
-      .where('session.userId = :userId', { userId })
-      .andWhere('session.skillId = :skillId', { skillId })
+      .addSelect('MAX("session"."finished_at")', 'lastFinishedAt')
+      .where('"session"."user_id" = :userId', { userId })
+      .andWhere('"session"."skill_id" = :skillId', { skillId })
       .setParameters({
         creditedStatuses: [SessionStatus.COMPLETED, SessionStatus.PARTIAL],
         completed: SessionStatus.COMPLETED,
@@ -266,6 +272,132 @@ export class StatsService {
             growthStage,
           }
         : null,
+    };
+  }
+
+  async getDaily(userId: string, from?: string, to?: string) {
+    const today = getMexicoToday();
+
+    const endDate = parseStatsDate(to ?? today);
+    const startDate = from ? parseStatsDate(from) : addStatsDays(endDate, -6);
+
+    const days =
+      Math.round((endDate.getTime() - startDate.getTime()) / DAY_MS) + 1;
+
+    if (days < 1) {
+      throw new BadRequestException(
+        'La fecha inicial no puede ser posterior a la final',
+      );
+    }
+
+    if (days > MAX_DAILY_RANGE) {
+      throw new BadRequestException('El rango máximo permitido es de 90 días');
+    }
+
+    const user = await this.dataSource
+      .getRepository(User)
+      .findOneBy({ id: userId });
+
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const fromDate = formatStatsDate(startDate);
+    const toDate = formatStatsDate(endDate);
+
+    const rows = await this.dataSource
+      .getRepository(FocusSession)
+      .createQueryBuilder('session')
+      .select(
+        `TO_CHAR(
+        "session"."finished_at" AT TIME ZONE :timeZone,
+        'YYYY-MM-DD'
+      )`,
+        'day',
+      )
+      .addSelect(
+        `COALESCE(
+        SUM(
+          CASE
+            WHEN "session"."status" IN (:...creditedStatuses)
+            THEN "session"."credited_minutes"
+            ELSE 0
+          END
+        ), 0
+      )`,
+        'focusedMinutes',
+      )
+      .addSelect(
+        `COUNT(*) FILTER (
+        WHERE "session"."status" = :completed
+      )`,
+        'completedSessions',
+      )
+      .addSelect(
+        `COUNT(*) FILTER (
+        WHERE "session"."status" = :partial
+      )`,
+        'partialSessions',
+      )
+      .addSelect(
+        `COUNT(*) FILTER (
+        WHERE "session"."status" = :cancelled
+      )`,
+        'cancelledSessions',
+      )
+      .where('"session"."user_id" = :userId', { userId })
+      .andWhere('"session"."status" IN (:...terminalStatuses)')
+      .andWhere('"session"."finished_at" IS NOT NULL')
+      .andWhere(
+        `CAST(
+        "session"."finished_at" AT TIME ZONE :timeZone
+        AS date
+      ) BETWEEN CAST(:fromDate AS date)
+        AND CAST(:toDate AS date)`,
+      )
+      .setParameters({
+        timeZone: STATS_TIME_ZONE,
+        fromDate,
+        toDate,
+        terminalStatuses: [
+          SessionStatus.COMPLETED,
+          SessionStatus.PARTIAL,
+          SessionStatus.CANCELLED,
+        ],
+        creditedStatuses: [SessionStatus.COMPLETED, SessionStatus.PARTIAL],
+        completed: SessionStatus.COMPLETED,
+        partial: SessionStatus.PARTIAL,
+        cancelled: SessionStatus.CANCELLED,
+      })
+      .groupBy('day')
+      .orderBy('day', 'ASC')
+      .getRawMany<DailyStatsRow>();
+
+    const byDay = new Map(rows.map((row) => [row.day, row]));
+
+    const data = Array.from({ length: days }, (_, index) => {
+      const date = formatStatsDate(addStatsDays(startDate, index));
+
+      const row = byDay.get(date);
+
+      return {
+        date,
+        focusedMinutes: Number(row?.focusedMinutes ?? 0),
+        completedSessions: Number(row?.completedSessions ?? 0),
+        partialSessions: Number(row?.partialSessions ?? 0),
+        cancelledSessions: Number(row?.cancelledSessions ?? 0),
+      };
+    });
+
+    return {
+      from: fromDate,
+      to: toDate,
+      timeZone: STATS_TIME_ZONE,
+      totalFocusedMinutes: data.reduce(
+        (total, day) => total + day.focusedMinutes,
+        0,
+      ),
+      days: data,
     };
   }
 }
