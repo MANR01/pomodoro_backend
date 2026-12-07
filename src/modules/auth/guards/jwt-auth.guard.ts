@@ -10,12 +10,15 @@ import { DataSource } from 'typeorm';
 import { Request } from 'express';
 
 import { User } from '@database/entities/user.entity';
+import { AuthSession } from '@database/entities/auth-session.entity';
 import {
   AccessTokenPayload,
   AuthUser,
 } from '@modules/auth/interfaces/auth-user.interface';
 
 type AuthRequest = Request & { user?: AuthUser };
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -45,9 +48,9 @@ export class JwtAuthGuard implements CanActivate {
     if (
       !payload ||
       typeof payload.sub !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        payload.sub,
-      )
+      !UUID_PATTERN.test(payload.sub) ||
+      typeof payload.sid !== 'string' ||
+      !UUID_PATTERN.test(payload.sid)
     ) {
       throw new UnauthorizedException('Token inválido');
     }
@@ -57,7 +60,14 @@ export class JwtAuthGuard implements CanActivate {
     if (!user || !user.isActive) {
       throw new UnauthorizedException('Usuario no disponible');
     }
-    req.user = { id: user.id };
+    const session = await this.dataSource.getRepository(AuthSession).findOneBy({
+      id: payload.sid,
+      userId: user.id,
+    });
+    if (!session || session.revokedAt || session.expiresAt <= new Date()) {
+      throw new UnauthorizedException('Sesión revocada o vencida');
+    }
+    req.user = { id: user.id, sessionId: session.id };
     return true;
   }
 }

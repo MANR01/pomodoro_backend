@@ -18,6 +18,7 @@ import { Skill } from '@database/entities/skill.entity';
 import { Plant } from '@database/entities/plant.entity';
 import { FocusSession } from '@database/entities/focus-session.entity';
 import { PlantSpecies } from '@database/entities/plant-species.entity';
+import { AuthSession } from '@database/entities/auth-session.entity';
 
 @Module({
   imports: [
@@ -40,7 +41,7 @@ import { PlantSpecies } from '@database/entities/plant-species.entity';
         database:
           config.get<string>('DB_DATABASE') ??
           config.get<string>('POSTGRES_DB', 'pomodoro'),
-        entities: [User, Skill, Plant, FocusSession, PlantSpecies],
+        entities: [User, Skill, Plant, FocusSession, PlantSpecies, AuthSession],
         synchronize: false,
       }),
     }),

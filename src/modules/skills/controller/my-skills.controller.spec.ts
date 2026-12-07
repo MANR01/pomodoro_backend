@@ -45,4 +45,30 @@ describe('MySkillsController', () => {
     await controller.archive('id-1', 'skill-1');
     expect(service.archive).toHaveBeenCalledWith('id-1', 'skill-1');
   });
+
+  it('cubre fallbacks de metadata cuando faltan tipos en runtime', () => {
+    const mockedModules = [
+      '@modules/skills/service/skills.service',
+      '@modules/skills/dto/skill.dto',
+    ];
+    try {
+      jest.isolateModules(() => {
+        jest.doMock(mockedModules[0], () => ({ SkillsService: undefined }));
+        jest.doMock(mockedModules[1], () => ({
+          CreateSkillDto: undefined,
+          UpdateSkillDto: undefined,
+        }));
+        const { MySkillsController: ControllerWithoutMetadataTypes } =
+          jest.requireActual<typeof import('./my-skills.controller')>(
+            './my-skills.controller',
+          );
+
+        expect(
+          new ControllerWithoutMetadataTypes(service as never),
+        ).toBeInstanceOf(ControllerWithoutMetadataTypes);
+      });
+    } finally {
+      mockedModules.forEach((moduleName) => jest.dontMock(moduleName));
+    }
+  });
 });

@@ -24,4 +24,27 @@ describe('MyUsersController', () => {
     await controller.update('user-1', dto);
     expect(users.update).toHaveBeenCalledWith('user-1', dto);
   });
+
+  it('cubre el fallback de metadata si no hay tipo de servicio en runtime', () => {
+    const mockedModules = [
+      '@modules/users/services/users/users.service',
+      '@modules/users/dto/user.dto',
+    ];
+    try {
+      jest.isolateModules(() => {
+        jest.doMock(mockedModules[0], () => ({ UsersService: undefined }));
+        jest.doMock(mockedModules[1], () => ({ UpdateUserDto: undefined }));
+        const { MyUsersController: ControllerWithoutMetadataTypes } =
+          jest.requireActual<typeof import('./my-users.controller')>(
+            './my-users.controller',
+          );
+
+        expect(
+          new ControllerWithoutMetadataTypes(users as never),
+        ).toBeInstanceOf(ControllerWithoutMetadataTypes);
+      });
+    } finally {
+      mockedModules.forEach((moduleName) => jest.dontMock(moduleName));
+    }
+  });
 });

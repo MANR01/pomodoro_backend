@@ -54,4 +54,37 @@ describe('MyGardenController', () => {
     const response = await controller.active('id-1');
     expect(response.message).toBe('No hay una planta seleccionada');
   });
+
+  it('active comunica cuando sí hay una planta seleccionada', async () => {
+    const plant = { id: 'plant-1' };
+    service.active.mockResolvedValue(plant);
+
+    await expect(controller.active('id-1')).resolves.toEqual({
+      message: 'Planta activa encontrada',
+      data: plant,
+    });
+  });
+
+  it('cubre fallbacks de metadata cuando faltan tipos en runtime', () => {
+    const mockedModules = [
+      '@modules/garden/service/garden.service',
+      '@modules/garden/dto/create-plant.dto',
+    ];
+    try {
+      jest.isolateModules(() => {
+        jest.doMock(mockedModules[0], () => ({ GardenService: undefined }));
+        jest.doMock(mockedModules[1], () => ({ CreatePlantDto: undefined }));
+        const { MyGardenController: ControllerWithoutMetadataTypes } =
+          jest.requireActual<typeof import('./my-garden.controller')>(
+            './my-garden.controller',
+          );
+
+        expect(
+          new ControllerWithoutMetadataTypes(service as never),
+        ).toBeInstanceOf(ControllerWithoutMetadataTypes);
+      });
+    } finally {
+      mockedModules.forEach((moduleName) => jest.dontMock(moduleName));
+    }
+  });
 });

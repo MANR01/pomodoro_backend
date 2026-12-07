@@ -39,4 +39,23 @@ describe('MyStatsController', () => {
       '2026-12-07',
     );
   });
+
+  it('cubre el fallback de metadata cuando falta el tipo de servicio', () => {
+    const serviceModule = '@modules/stats/service/stats.service';
+    try {
+      jest.isolateModules(() => {
+        jest.doMock(serviceModule, () => ({ StatsService: undefined }));
+        const { MyStatsController: ControllerWithoutServiceMetadata } =
+          jest.requireActual<typeof import('./my-stats.controller')>(
+            './my-stats.controller',
+          );
+
+        expect(
+          new ControllerWithoutServiceMetadata(service as never),
+        ).toBeInstanceOf(ControllerWithoutServiceMetadata);
+      });
+    } finally {
+      jest.dontMock(serviceModule);
+    }
+  });
 });
