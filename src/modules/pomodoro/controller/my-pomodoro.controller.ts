@@ -1,0 +1,122 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+import { CurrentUserId } from '@modules/auth/decorators/current-user-id.decorator';
+import { StartPomodoroDto } from '@modules/pomodoro/dto/pomodoro.dto';
+import { PomodoroService } from '@modules/pomodoro/service/pomodoro.service';
+import { SessionStatus } from '@database/enum/sesion-status';
+
+@ApiTags('Pomodoro (autenticado)')
+@ApiBearerAuth('access-token')
+@UseGuards(JwtAuthGuard)
+@Controller('pomodoro')
+export class MyPomodoroController {
+  constructor(private readonly pomodoro: PomodoroService) {}
+
+  @Post('start')
+  async start(@CurrentUserId() userId: string, @Body() dto: StartPomodoroDto) {
+    return {
+      message: 'Pomodoro iniciado',
+      data: await this.pomodoro.start(userId, dto),
+    };
+  }
+
+  @Get('active')
+  async active(@CurrentUserId() userId: string) {
+    const data = await this.pomodoro.getActive(userId);
+    if (!data) {
+      return {
+        message: 'No hay una sesión Pomodoro activa',
+        data: {
+          state: 'idle',
+          session: null,
+          remainingSeconds: 0,
+          pauseRemainingSeconds: null,
+          recommendedBreakMinutes: null,
+        },
+      };
+    }
+    if ('lastSettledSession' in data && data.lastSettledSession) {
+      const status = data.lastSettledSession.status;
+      const message =
+        status === SessionStatus.COMPLETED
+          ? 'Pomodoro completado. Es momento de descansar.'
+          : status === SessionStatus.PARTIAL
+            ? 'Sesión finalizada parcialmente.'
+            : 'La sesión ha finalizado sin acreditar minutos.';
+      return { message, data: { ...data, state: status } };
+    }
+    return {
+      message:
+        data.session?.status === SessionStatus.PAUSED
+          ? 'Pomodoro pausado'
+          : 'Pomodoro en ejecución',
+      data: { ...data, state: data.session?.status },
+    };
+  }
+
+  @Get('history')
+  async history(@CurrentUserId() userId: string) {
+    return {
+      message: 'Historial de sesiones',
+      data: await this.pomodoro.history(userId),
+    };
+  }
+
+  @Post(':sessionId/cancel')
+  @HttpCode(200)
+  async cancel(
+    @CurrentUserId() userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return {
+      message: 'Pomodoro cancelado',
+      data: await this.pomodoro.cancel(userId, sessionId),
+    };
+  }
+
+  @Post(':sessionId/pause')
+  @HttpCode(200)
+  async pause(
+    @CurrentUserId() userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return {
+      message: 'Pomodoro pausado',
+      data: await this.pomodoro.pause(userId, sessionId),
+    };
+  }
+
+  @Post(':sessionId/resume')
+  @HttpCode(200)
+  async resume(
+    @CurrentUserId() userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return {
+      message: 'Pomodoro reanudado',
+      data: await this.pomodoro.resume(userId, sessionId),
+    };
+  }
+
+  @Post(':sessionId/finish')
+  @HttpCode(200)
+  async finish(
+    @CurrentUserId() userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return {
+      message: 'Sesión finalizada',
+      data: await this.pomodoro.finishEarly(userId, sessionId),
+    };
+  }
+}
