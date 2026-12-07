@@ -42,4 +42,20 @@ export class StatsController {
       data,
     };
   }
+
+  @Get('skills/:skillId')
+  @ApiOperation({
+    summary: 'Consultar estadísticas detalladas de una skill',
+  })
+  async skillDetail(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('skillId', ParseUUIDPipe) skillId: string,
+  ) {
+    const data = await this.statsService.getSkillDetail(userId, skillId);
+
+    return {
+      message: 'Detalle de estadísticas de la skill consultado',
+      data,
+    };
+  }
 }
