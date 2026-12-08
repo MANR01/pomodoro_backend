@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { ValidationPipe, RequestMethod } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module';
@@ -12,6 +12,8 @@ async function bootstrap() {
   const environment = configService.get<string>('NODE_ENV') ?? 'development';
 
   const port = Number(configService.get<string>('PORT') ?? 3000);
+
+  app.setGlobalPrefix('api');
 
   if (environment !== 'production') {
     const swaggerConfig = new DocumentBuilder()
@@ -47,10 +49,6 @@ async function bootstrap() {
       transform: true,
     }),
   );
-
-  app.setGlobalPrefix('api', {
-    exclude: [{ path: 'dev/{*path}', method: RequestMethod.ALL }],
-  });
 
   await app.listen(port);
 }

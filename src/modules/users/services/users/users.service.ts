@@ -5,11 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 
 import { hash } from 'bcryptjs';
 
 import { User } from '@database/entities/user.entity';
+import { AuthSession } from '@database/entities/auth-session.entity';
 
 import {
   CreateUserDto,
@@ -70,20 +71,43 @@ export class UsersService {
   }
 
   async update(id: string, dto: UpdateUserDto): Promise<UserResponseDto> {
-    const repo = this.repo();
-    const user = await repo.findOneBy({ id });
-    if (!user) throw new NotFoundException('Usuario no encontrado');
-    if (dto.name !== undefined) user.name = dto.name.trim();
-    if (dto.email !== undefined) user.email = dto.email.trim().toLowerCase();
-    if (dto.password !== undefined)
-      user.passwordHash = await hash(dto.password, 12);
-    try {
-      return this.publicUser(await repo.save(user));
-    } catch (error) {
-      if (this.isDuplicate(error))
-        throw new ConflictException('Email ya registrado');
-      throw error;
-    }
+    const saveChange = async (
+      repo: Repository<User>,
+      revokeSessions?: () => Promise<void>,
+    ): Promise<UserResponseDto> => {
+      const user = await repo.findOneBy({ id });
+      if (!user) throw new NotFoundException('Usuario no encontrado');
+      if (dto.name !== undefined) user.name = dto.name.trim();
+      if (dto.email !== undefined) user.email = dto.email.trim().toLowerCase();
+      if (dto.password !== undefined) {
+        user.passwordHash = await hash(dto.password, 12);
+      }
+      try {
+        const saved = await repo.save(user);
+        // Si cambió la contraseña, revocar todas las sesiones dentro
+        // de la misma transacción que guardó la nueva contraseña.
+        if (revokeSessions) await revokeSessions();
+        return this.publicUser(saved);
+      } catch (error) {
+        if (this.isDuplicate(error)) {
+          throw new ConflictException('Email ya registrado');
+        }
+        throw error;
+      }
+    };
+
+    if (dto.password === undefined) return saveChange(this.repo());
+
+    return this.dataSource.transaction(async (manager) =>
+      saveChange(manager.getRepository(User), async () => {
+        await manager
+          .getRepository(AuthSession)
+          .update(
+            { userId: id, revokedAt: IsNull() },
+            { revokedAt: new Date() },
+          );
+      }),
+    );
   }
 
   async delete(id: string): Promise<void> {

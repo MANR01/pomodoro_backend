@@ -1,5 +1,6 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
+import { AuthSession } from '@database/entities/auth-session.entity';
 
 describe('UsersService', () => {
   const repo = {
@@ -10,7 +11,18 @@ describe('UsersService', () => {
     create: jest.fn(),
     delete: jest.fn(),
   };
-  const service = new UsersService({ getRepository: () => repo } as never);
+  const authSessions = { update: jest.fn().mockResolvedValue({ affected: 1 }) };
+  const dataSource = {
+    getRepository: () => repo,
+    transaction: jest.fn(
+      async (callback: (manager: unknown) => Promise<unknown>) =>
+        callback({
+          getRepository: (entity: unknown) =>
+            entity === AuthSession ? authSessions : repo,
+        }),
+    ),
+  };
+  const service = new UsersService(dataSource as never);
   const originalBootstrapEmail = process.env.BOOTSTRAP_USER_EMAIL;
   beforeEach(() => {
     jest.clearAllMocks();
@@ -67,6 +79,8 @@ describe('UsersService', () => {
       expect.objectContaining({ passwordHash: 'existing' }),
     );
     expect(result).not.toHaveProperty('passwordHash');
+    expect(authSessions.update).not.toHaveBeenCalled();
+    expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
   it('prevents deleting the bootstrap user', async () => {
@@ -102,9 +116,18 @@ describe('UsersService - errores y validaciones adicionales', () => {
     create: jest.fn(),
     delete: jest.fn(),
   };
-  const service = new UsersService({
+  const authSessions = { update: jest.fn().mockResolvedValue({ affected: 1 }) };
+  const dataSource = {
     getRepository: () => repository,
-  } as never);
+    transaction: jest.fn(
+      async (callback: (manager: unknown) => Promise<unknown>) =>
+        callback({
+          getRepository: (entity: unknown) =>
+            entity === AuthSession ? authSessions : repository,
+        }),
+    ),
+  };
+  const service = new UsersService(dataSource as never);
   const user = {
     id: 'other-user',
     name: 'Ejemplo',
@@ -198,6 +221,14 @@ describe('UsersService - errores y validaciones adicionales', () => {
     expect(typeof (saved as { passwordHash?: unknown }).passwordHash).toBe(
       'string',
     );
+    expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+    expect(authSessions.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: user.id,
+        revokedAt: expect.anything(),
+      }),
+      expect.objectContaining({ revokedAt: expect.any(Date) }),
+    );
   });
   it('convierte colisión de email en error 409 al actualizar', async () => {
     repository.save.mockRejectedValue({ code: '23505' });
@@ -210,6 +241,25 @@ describe('UsersService - errores y validaciones adicionales', () => {
     await expect(service.update(user.id, { name: 'Nuevo' })).rejects.toThrow(
       'No disponible',
     );
+    expect(authSessions.update).not.toHaveBeenCalled();
+  });
+
+  it('no revoca sesiones si falla el guardado de la nueva contraseña', async () => {
+    repository.save.mockRejectedValue(new Error('Fallo de escritura'));
+    await expect(
+      service.update(user.id, { password: 'different-password-12' }),
+    ).rejects.toThrow('Fallo de escritura');
+    expect(authSessions.update).not.toHaveBeenCalled();
+  });
+
+  it('propaga el error de revocación para permitir revertir la transacción', async () => {
+    authSessions.update.mockRejectedValue(
+      new Error('No se pudieron revocar sesiones'),
+    );
+    await expect(
+      service.update(user.id, { password: 'different-password-12' }),
+    ).rejects.toThrow('No se pudieron revocar sesiones');
+    expect(dataSource.transaction).toHaveBeenCalledTimes(1);
   });
   it('rechaza eliminar usuario inexistente', async () => {
     repository.findOneBy.mockResolvedValue(null);
