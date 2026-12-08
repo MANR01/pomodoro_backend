@@ -1,13 +1,14 @@
 import {
   ConflictException,
   ForbiddenException,
+  UnauthorizedException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 
 import { DataSource, IsNull, Repository } from 'typeorm';
 
-import { hash } from 'bcryptjs';
+import { compare, hash } from 'bcryptjs';
 
 import { User } from '@database/entities/user.entity';
 import { AuthSession } from '@database/entities/auth-session.entity';
@@ -80,6 +81,12 @@ export class UsersService {
       if (dto.name !== undefined) user.name = dto.name.trim();
       if (dto.email !== undefined) user.email = dto.email.trim().toLowerCase();
       if (dto.password !== undefined) {
+        if (
+          !dto.currentPassword ||
+          !(await compare(dto.currentPassword, user.passwordHash))
+        ) {
+          throw new UnauthorizedException('Contraseña actual incorrecta');
+        }
         user.passwordHash = await hash(dto.password, 12);
       }
       try {
@@ -108,6 +115,38 @@ export class UsersService {
           );
       }),
     );
+  }
+
+  async setActive(
+    adminId: string,
+    id: string,
+    isActive: boolean,
+  ): Promise<UserResponseDto> {
+    return this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(User);
+      const target = await repo.findOneBy({ id });
+      if (!target) throw new NotFoundException('Usuario no encontrado');
+      if (target.isAdmin && !isActive) {
+        throw new ForbiddenException(
+          'No se permite desactivar administradores desde la API',
+        );
+      }
+      if (adminId === id && !isActive) {
+        throw new ForbiddenException('No puedes desactivar tu propia cuenta');
+      }
+      if (target.isActive === isActive) return this.publicUser(target);
+      target.isActive = isActive;
+      const saved = await repo.save(target);
+      if (!isActive) {
+        await manager
+          .getRepository(AuthSession)
+          .update(
+            { userId: id, revokedAt: IsNull() },
+            { revokedAt: new Date() },
+          );
+      }
+      return this.publicUser(saved);
+    });
   }
 
   async delete(id: string): Promise<void> {

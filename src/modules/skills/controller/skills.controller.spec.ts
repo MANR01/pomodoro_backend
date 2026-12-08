@@ -1,7 +1,7 @@
 import { SkillsService } from '@modules/skills/service/skills.service';
 import { SkillsController } from './skills.controller';
 
-jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
+jest.mock('@app/modules/auth/guards/jwt-auth/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
@@ -58,7 +58,7 @@ describe('SkillsController', () => {
         }));
         const { SkillsController: ControllerWithoutMetadataTypes } =
           jest.requireActual<typeof import('./skills.controller')>(
-            './my-skills.controller',
+            './skills.controller',
           );
 
         expect(

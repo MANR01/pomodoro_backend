@@ -4,9 +4,11 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 
 import { AuthController } from '@modules/auth/controller/auth.controller';
 
-import { AuthService } from '@modules/auth/service/auth.service';
+import { AuthService } from '@modules/auth/service/auth/auth.service';
+import { AuthCleanupService } from '@app/modules/auth/service/auth-cleanup/auth-cleanup.service';
+import { AuthRateLimitGuard } from '@app/modules/auth/guards/auth-rate-limit/auth-rate-limit.guard';
 
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
 
 @Module({
   imports: [
@@ -23,7 +25,12 @@ import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard],
+  providers: [
+    AuthService,
+    JwtAuthGuard,
+    AuthRateLimitGuard,
+    AuthCleanupService,
+  ],
   exports: [JwtAuthGuard, JwtModule],
 })
 export class AuthModule {}

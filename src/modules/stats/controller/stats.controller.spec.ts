@@ -1,7 +1,7 @@
 import { StatsService } from '@modules/stats/service/stats.service';
 import { StatsController } from './stats.controller';
 
-jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
+jest.mock('@app/modules/auth/guards/jwt-auth/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
@@ -47,7 +47,7 @@ describe('StatsController', () => {
         jest.doMock(serviceModule, () => ({ StatsService: undefined }));
         const { StatsController: ControllerWithoutServiceMetadata } =
           jest.requireActual<typeof import('./stats.controller')>(
-            './my-stats.controller',
+            './stats.controller',
           );
 
         expect(

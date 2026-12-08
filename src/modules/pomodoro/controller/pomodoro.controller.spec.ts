@@ -1,7 +1,7 @@
 import { PomodoroService } from '@modules/pomodoro/service/pomodoro.service';
 import { PomodoroController } from './pomodoro.controller';
 
-jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
+jest.mock('@app/modules/auth/guards/jwt-auth/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));

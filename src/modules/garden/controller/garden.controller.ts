@@ -9,9 +9,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+
+import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
+
 import { CurrentUserId } from '@modules/auth/decorators/current-user-id.decorator';
+
 import { CreatePlantDto } from '@modules/garden/dto/create-plant.dto';
+
 import { GardenService } from '@modules/garden/service/garden.service';
 
 @ApiTags('Garden (autenticado)')

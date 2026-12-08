@@ -1,7 +1,7 @@
 import { UsersService } from '@modules/users/services/users/users.service';
 import { UsersController } from './users.controller';
 
-jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
+jest.mock('@app/modules/auth/guards/jwt-auth/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
@@ -36,7 +36,7 @@ describe('UsersController', () => {
         jest.doMock(mockedModules[1], () => ({ UpdateUserDto: undefined }));
         const { UsersController: ControllerWithoutMetadataTypes } =
           jest.requireActual<typeof import('./users.controller')>(
-            './my-users.controller',
+            './users.controller',
           );
 
         expect(

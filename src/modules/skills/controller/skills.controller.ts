@@ -11,9 +11,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+
+import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
+
 import { CurrentUserId } from '@modules/auth/decorators/current-user-id.decorator';
+
 import { SkillsService } from '@modules/skills/service/skills.service';
+
 import { CreateSkillDto, UpdateSkillDto } from '@modules/skills/dto/skill.dto';
 
 @ApiTags('Skills (autenticado)')

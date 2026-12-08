@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe } from '@nestjs/common';
+import { Express, Request, Response, NextFunction } from 'express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module';
@@ -14,6 +15,40 @@ async function bootstrap() {
   const port = Number(configService.get<string>('PORT') ?? 3000);
 
   app.setGlobalPrefix('api');
+
+  const trustProxy = Number(
+    configService.get<string>('TRUST_PROXY_HOPS') ?? '0',
+  );
+  if (Number.isInteger(trustProxy) && trustProxy > 0 && trustProxy <= 5) {
+    (app.getHttpAdapter().getInstance() as Express).set(
+      'trust proxy',
+      trustProxy,
+    );
+  }
+
+  const allowedOrigins = (configService.get<string>('CORS_ORIGINS') ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (environment === 'production' && !allowedOrigins.length) {
+    throw new Error('CORS_ORIGINS es obligatorio en producción');
+  }
+  app.enableCors({
+    origin: allowedOrigins.length ? allowedOrigins : false,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: false,
+  });
+
+  if (environment === 'production') {
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (!req.secure) {
+        res.status(403).json({ statusCode: 403, message: 'HTTPS requerido' });
+        return;
+      }
+      next();
+    });
+  }
 
   if (environment !== 'production') {
     const swaggerConfig = new DocumentBuilder()

@@ -1,8 +1,12 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+
+import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
+
 import { CurrentUserId } from '@modules/auth/decorators/current-user-id.decorator';
+
 import { UsersService } from '@modules/users/services/users/users.service';
+
 import { UpdateUserDto } from '@modules/users/dto/user.dto';
 
 @ApiTags('Usuarios (autenticado)')

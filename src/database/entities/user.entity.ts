@@ -19,6 +19,8 @@ export class User {
   passwordHash!: string;
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive!: boolean;
+  @Column({ name: 'is_admin', type: 'boolean', default: false })
+  isAdmin!: boolean;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })

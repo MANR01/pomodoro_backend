@@ -7,8 +7,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+
+import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
+
 import { CurrentUserId } from '@modules/auth/decorators/current-user-id.decorator';
+
 import { StatsService } from '@modules/stats/service/stats.service';
 
 @ApiTags('Estadísticas (autenticado)')

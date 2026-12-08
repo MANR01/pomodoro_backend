@@ -1,5 +1,11 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { IsEmail, IsString, Length } from 'class-validator';
+import {
+  IsBoolean,
+  IsEmail,
+  IsString,
+  Length,
+  ValidateIf,
+} from 'class-validator';
 
 export class CreateUserDto {
   @ApiProperty({ example: 'Usuario de prueba', maxLength: 120 })
@@ -18,7 +24,19 @@ export class CreateUserDto {
   password!: string;
 }
 
-export class UpdateUserDto extends PartialType(CreateUserDto) {}
+export class UpdateUserDto extends PartialType(CreateUserDto) {
+  @ApiProperty({ required: false, writeOnly: true, minLength: 1 })
+  @ValidateIf((dto: UpdateUserDto) => dto.password !== undefined)
+  @IsString()
+  @Length(1, 200)
+  currentPassword?: string;
+}
+
+export class SetUserStatusDto {
+  @ApiProperty({ example: false })
+  @IsBoolean()
+  isActive!: boolean;
+}
 
 export class UserResponseDto {
   id!: string;

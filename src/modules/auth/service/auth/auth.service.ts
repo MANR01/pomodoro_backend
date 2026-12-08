@@ -1,15 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 
 import { DataSource } from 'typeorm';
-import { compare } from 'bcryptjs';
+import { compare, hash } from 'bcryptjs';
 
 import { User } from '@database/entities/user.entity';
 import { AuthSession } from '@database/entities/auth-session.entity';
 
 import { LoginDto } from '@modules/auth/dto/login.dto';
+import { CreateUserDto } from '@modules/users/dto/user.dto';
 
 import {
   refreshHash,
@@ -40,6 +46,44 @@ export class AuthService {
         algorithm: 'HS256',
       },
     );
+  }
+
+  async register(dto: CreateUserDto) {
+    if (this.config.get<string>('REGISTRATION_ENABLED') !== 'true') {
+      throw new ForbiddenException('El registro público está deshabilitado');
+    }
+    const repo = this.dataSource.getRepository(User);
+    const email = dto.email.trim().toLowerCase();
+    if (await repo.existsBy({ email })) {
+      throw new ConflictException('Email ya registrado');
+    }
+    try {
+      const user = await repo.save(
+        repo.create({
+          name: dto.name.trim(),
+          email,
+          passwordHash: await hash(dto.password, 12),
+          isActive: true,
+          isAdmin: false,
+        }),
+      );
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        isActive: user.isActive,
+      };
+    } catch (error) {
+      const cause: unknown = error;
+      const code =
+        typeof cause === 'object' && cause !== null && 'code' in cause
+          ? cause.code
+          : undefined;
+      if (code === '23505') {
+        throw new ConflictException('Email ya registrado');
+      }
+      throw error;
+    }
   }
 
   async login(dto: LoginDto) {

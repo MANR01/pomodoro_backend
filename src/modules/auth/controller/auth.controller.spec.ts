@@ -1,7 +1,7 @@
-import { AuthService } from '@modules/auth/service/auth.service';
+import { AuthService } from '@modules/auth/service/auth/auth.service';
 import { AuthController } from './auth.controller';
 
-jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
+jest.mock('@app/modules/auth/guards/jwt-auth/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/jwt', () => ({ JwtService: class {} }));
@@ -10,6 +10,7 @@ jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
 describe('AuthController', () => {
   const auth = {
     login: jest.fn(),
+    register: jest.fn(),
     me: jest.fn(),
     refresh: jest.fn(),
     logout: jest.fn(),
@@ -17,6 +18,19 @@ describe('AuthController', () => {
   const controller = new AuthController(auth as unknown as AuthService);
   beforeEach(() => jest.clearAllMocks());
 
+  it('registra cuenta sin incluir contraseña en respuesta', async () => {
+    const dto = {
+      name: 'Ana',
+      email: 'ana@example.com',
+      password: 'clave-segura-12',
+    };
+    auth.register.mockResolvedValue({ id: 'u2', email: dto.email });
+    expect(await controller.register(dto)).toEqual({
+      message: 'Usuario registrado',
+      data: { id: 'u2', email: dto.email },
+    });
+    expect(auth.register).toHaveBeenCalledWith(dto);
+  });
   it('delega login', async () => {
     auth.login.mockResolvedValue({ accessToken: 'jwt' });
     const dto = { email: 'demo@example.com', password: '123' };
@@ -57,13 +71,15 @@ describe('AuthController', () => {
 
   it('cubre fallbacks de metadata cuando faltan tipos en runtime', () => {
     const mockedModules = [
-      '@modules/auth/service/auth.service',
+      '@modules/auth/service/auth/auth.service',
       '@modules/auth/dto/login.dto',
       '@modules/auth/dto/refresh-token.dto',
     ];
     try {
       jest.isolateModules(() => {
-        jest.doMock(mockedModules[0], () => ({ AuthService: undefined }));
+        jest.doMock(mockedModules[0], () => ({
+          AuthService: undefined,
+        }));
         jest.doMock(mockedModules[1], () => ({ LoginDto: undefined }));
         jest.doMock(mockedModules[2], () => ({ RefreshTokenDto: undefined }));
         const { AuthController: ControllerWithoutMetadataTypes } =

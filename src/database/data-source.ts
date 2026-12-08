@@ -17,6 +17,7 @@ import { AddGardenSpeciesAndSkill1796403532972 } from '@database/migrations/1796
 import { AddDormantPlantStatus1796490000000 } from '@database/migrations/1796490000000-AddDormantPlantStatus';
 import { AddPlantSelection1796570000000 } from '@database/migrations/1796570000000-AddPlantSelection';
 import { AddAuthSessions1796650000000 } from '@database/migrations/1796650000000-AddAuthSessions';
+import { AuthHardening1796730000000 } from '@database/migrations/1796730000000-AuthHardening';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -34,6 +35,7 @@ export const AppDataSource = new DataSource({
     AddDormantPlantStatus1796490000000,
     AddPlantSelection1796570000000,
     AddAuthSessions1796650000000,
+    AuthHardening1796730000000,
   ],
   migrationsTransactionMode: 'each',
   synchronize: false,

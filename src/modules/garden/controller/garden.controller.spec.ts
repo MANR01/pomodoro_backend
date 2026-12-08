@@ -1,7 +1,6 @@
-import { GardenService } from '@modules/garden/service/garden.service';
-import { GardenController } from './my-garden.controller';
+import { GardenController } from './garden.controller';
 
-jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
+jest.mock('@app/modules/auth/guards/jwt-auth/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
@@ -14,7 +13,7 @@ describe('GardenController', () => {
     activate: jest.fn(),
     species: jest.fn(),
   };
-  const controller = new GardenController(service as unknown as GardenService);
+  const controller = new GardenController(service);
   beforeEach(() => jest.clearAllMocks());
   it('species delega al servicio', async () => {
     service.species.mockResolvedValue(null);
@@ -73,8 +72,8 @@ describe('GardenController', () => {
         jest.doMock(mockedModules[0], () => ({ GardenService: undefined }));
         jest.doMock(mockedModules[1], () => ({ CreatePlantDto: undefined }));
         const { GardenController: ControllerWithoutMetadataTypes } =
-          jest.requireActual<typeof import('./my-garden.controller')>(
-            './my-garden.controller',
+          jest.requireActual<typeof import('./garden.controller')>(
+            './garden.controller',
           );
 
         expect(

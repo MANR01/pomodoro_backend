@@ -10,18 +10,36 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { LoginDto } from '@modules/auth/dto/login.dto';
+import { CreateUserDto } from '@modules/users/dto/user.dto';
 import { RefreshTokenDto } from '@modules/auth/dto/refresh-token.dto';
+
+import { AuthRateLimitGuard } from '@app/modules/auth/guards/auth-rate-limit/auth-rate-limit.guard';
+import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
+
 import { CurrentUserId } from '@modules/auth/decorators/current-user-id.decorator';
 import { CurrentSessionId } from '@modules/auth/decorators/current-session-id.decorator';
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
-import { AuthService } from '@modules/auth/service/auth.service';
+
+import { AuthService } from '@modules/auth/service/auth/auth.service';
 
 @ApiTags('Autenticación')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Post('register')
+  @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(AuthRateLimitGuard)
+  @ApiOperation({ summary: 'Registrar cuenta si el registro está habilitado' })
+  async register(@Body() dto: CreateUserDto) {
+    return {
+      message: 'Usuario registrado',
+      data: await this.authService.register(dto),
+    };
+  }
+
   @Post('login')
+  @UseGuards(AuthRateLimitGuard)
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Iniciar sesión' })

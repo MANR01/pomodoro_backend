@@ -1,4 +1,13 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { compare } from 'bcryptjs';
+jest.mock('bcryptjs', () => ({
+  hash: jest.fn().mockResolvedValue('nuevo-hash'),
+  compare: jest.fn().mockResolvedValue(true),
+}));
 import { UsersService } from './users.service';
 import { AuthSession } from '@database/entities/auth-session.entity';
 
@@ -108,15 +117,30 @@ describe('UsersService', () => {
 });
 
 describe('UsersService - errores y validaciones adicionales', () => {
+  type SessionUpdateCriteria = {
+    userId: string;
+    revokedAt: unknown;
+  };
+  type SessionUpdateValues = { revokedAt: Date };
+  let latestSessionUpdate:
+    | { criteria: SessionUpdateCriteria; values: SessionUpdateValues }
+    | undefined;
   const repository = {
     find: jest.fn(),
     findOneBy: jest.fn(),
     existsBy: jest.fn(),
-    save: jest.fn(),
-    create: jest.fn(),
+    save: jest.fn((value: Record<string, unknown>) => Promise.resolve(value)),
+    create: jest.fn((value: Record<string, unknown>) => value),
     delete: jest.fn(),
   };
-  const authSessions = { update: jest.fn().mockResolvedValue({ affected: 1 }) };
+  const authSessions = {
+    update: jest.fn(
+      (criteria: SessionUpdateCriteria, values: SessionUpdateValues) => {
+        latestSessionUpdate = { criteria, values };
+        return Promise.resolve({ affected: 1 });
+      },
+    ),
+  };
   const dataSource = {
     getRepository: () => repository,
     transaction: jest.fn(
@@ -139,11 +163,11 @@ describe('UsersService - errores y validaciones adicionales', () => {
   };
   beforeEach(() => {
     jest.clearAllMocks();
+    latestSessionUpdate = undefined;
     repository.findOneBy.mockResolvedValue({ ...user });
     repository.existsBy.mockResolvedValue(false);
-    repository.create.mockImplementation((x: unknown) => x);
-    repository.save.mockImplementation((x: Record<string, unknown>) =>
-      Promise.resolve({ ...user, ...x }),
+    repository.save.mockImplementation((value) =>
+      Promise.resolve({ ...user, ...value }),
     );
   });
 
@@ -175,12 +199,8 @@ describe('UsersService - errores y validaciones adicionales', () => {
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Prueba', email: 'test@example.com' }),
     );
-    const created: unknown = (
-      repository.create.mock.calls as unknown[][]
-    )[0]?.[0];
-    expect(typeof (created as { passwordHash?: unknown }).passwordHash).toBe(
-      'string',
-    );
+    const created = repository.create.mock.calls[0]?.[0];
+    expect(typeof created?.passwordHash).toBe('string');
     expect(result).not.toHaveProperty('passwordHash');
   });
   it('convierte violación de unicidad de PostgreSQL en 409 al crear', async () => {
@@ -213,22 +233,19 @@ describe('UsersService - errores y validaciones adicionales', () => {
     await service.update(user.id, {
       email: ' NEW@EXAMPLE.COM ',
       password: 'different-password-12',
+      currentPassword: 'clave-vieja-de-prueba',
     });
     expect(repository.save).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'new@example.com' }),
     );
-    const saved: unknown = (repository.save.mock.calls as unknown[][])[0]?.[0];
-    expect(typeof (saved as { passwordHash?: unknown }).passwordHash).toBe(
-      'string',
-    );
+    const saved = repository.save.mock.calls[0]?.[0];
+    expect(typeof saved?.passwordHash).toBe('string');
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-    expect(authSessions.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: user.id,
-        revokedAt: expect.anything(),
-      }),
-      expect.objectContaining({ revokedAt: expect.any(Date) }),
-    );
+    const update = latestSessionUpdate;
+    if (!update) throw new Error('Auth sessions were not revoked');
+    expect(update.criteria.userId).toBe(user.id);
+    expect(update.criteria.revokedAt).toBeDefined();
+    expect(update.values.revokedAt).toBeInstanceOf(Date);
   });
   it('convierte colisión de email en error 409 al actualizar', async () => {
     repository.save.mockRejectedValue({ code: '23505' });
@@ -247,7 +264,10 @@ describe('UsersService - errores y validaciones adicionales', () => {
   it('no revoca sesiones si falla el guardado de la nueva contraseña', async () => {
     repository.save.mockRejectedValue(new Error('Fallo de escritura'));
     await expect(
-      service.update(user.id, { password: 'different-password-12' }),
+      service.update(user.id, {
+        password: 'different-password-12',
+        currentPassword: 'clave-vieja-de-prueba',
+      }),
     ).rejects.toThrow('Fallo de escritura');
     expect(authSessions.update).not.toHaveBeenCalled();
   });
@@ -257,7 +277,10 @@ describe('UsersService - errores y validaciones adicionales', () => {
       new Error('No se pudieron revocar sesiones'),
     );
     await expect(
-      service.update(user.id, { password: 'different-password-12' }),
+      service.update(user.id, {
+        password: 'different-password-12',
+        currentPassword: 'clave-vieja-de-prueba',
+      }),
     ).rejects.toThrow('No se pudieron revocar sesiones');
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
   });
@@ -271,5 +294,79 @@ describe('UsersService - errores y validaciones adicionales', () => {
   it('rechaza eliminar si la fila desapareció', async () => {
     repository.delete.mockResolvedValue({ affected: 0 });
     await expect(service.delete(user.id)).rejects.toHaveProperty('status', 404);
+  });
+});
+
+describe('UsersService - contraseña actual y desactivación', () => {
+  const user = {
+    id: 'owner',
+    name: 'Demo',
+    email: 'owner@example.com',
+    passwordHash: 'hash',
+    isActive: true,
+    isAdmin: false,
+  };
+  const users = {
+    findOneBy: jest.fn(),
+    save: jest.fn(),
+  };
+  const sessions = { update: jest.fn() };
+  const source = {
+    getRepository: jest.fn((entity: unknown) =>
+      entity === AuthSession ? sessions : users,
+    ),
+    transaction: jest.fn(
+      async (callback: (manager: unknown) => Promise<unknown>) =>
+        callback({
+          getRepository: (entity: unknown) =>
+            entity === AuthSession ? sessions : users,
+        }),
+    ),
+  };
+  const service = new UsersService(source as never);
+  beforeEach(() => {
+    jest.clearAllMocks();
+    users.findOneBy.mockResolvedValue({ ...user });
+    users.save.mockImplementation((value: unknown) => Promise.resolve(value));
+    sessions.update.mockResolvedValue({ affected: 1 });
+    (compare as jest.Mock).mockResolvedValue(true);
+  });
+  it('rechaza contraseña actual errónea y no guarda cambios', async () => {
+    (compare as jest.Mock).mockResolvedValue(false);
+    await expect(
+      service.update('owner', {
+        password: 'nueva-clave-segura',
+        currentPassword: 'incorrecta',
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(users.save).not.toHaveBeenCalled();
+    expect(sessions.update).not.toHaveBeenCalled();
+  });
+  it('desactiva usuario y revoca sesiones en transacción', async () => {
+    const result = await service.setActive('admin', 'owner', false);
+    expect(result.isActive).toBe(false);
+    expect(source.transaction).toHaveBeenCalledTimes(1);
+    expect(sessions.update).toHaveBeenCalledTimes(1);
+  });
+  it('prohíbe auto desactivación, desactivar administrador o usuario inexistente', async () => {
+    await expect(
+      service.setActive('owner', 'owner', false),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    users.findOneBy.mockResolvedValueOnce({ ...user, isAdmin: true });
+    await expect(
+      service.setActive('admin', 'owner', false),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    users.findOneBy.mockResolvedValueOnce(null);
+    await expect(
+      service.setActive('admin', 'other', false),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it('activar usuario o estado sin cambios no revoca sesiones', async () => {
+    await service.setActive('admin', 'owner', true);
+    expect(users.save).not.toHaveBeenCalled();
+    await service.setActive('admin', 'owner', false);
+    users.findOneBy.mockResolvedValueOnce({ ...user, isActive: false });
+    await service.setActive('admin', 'owner', true);
+    expect(users.save).toHaveBeenCalledTimes(2);
   });
 });

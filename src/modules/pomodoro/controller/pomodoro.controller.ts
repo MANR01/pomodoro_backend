@@ -9,10 +9,15 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+
+import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
+
 import { CurrentUserId } from '@modules/auth/decorators/current-user-id.decorator';
+
 import { StartPomodoroDto } from '@modules/pomodoro/dto/pomodoro.dto';
+
 import { PomodoroService } from '@modules/pomodoro/service/pomodoro.service';
+
 import { SessionStatus } from '@database/enum/sesion-status';
 
 @ApiTags('Pomodoro (autenticado)')
