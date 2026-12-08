@@ -1,19 +1,19 @@
 import { StatsService } from '@modules/stats/service/stats.service';
-import { MyStatsController } from './my-stats.controller';
+import { StatsController } from './stats.controller';
 
 jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
 
-describe('MyStatsController', () => {
+describe('StatsController', () => {
   const service = {
     getDaily: jest.fn(),
     getSkills: jest.fn(),
     getSummary: jest.fn(),
     getSkillDetail: jest.fn(),
   };
-  const controller = new MyStatsController(service as unknown as StatsService);
+  const controller = new StatsController(service as unknown as StatsService);
   beforeEach(() => jest.clearAllMocks());
   it('summary delega al servicio', async () => {
     service.getSummary.mockResolvedValue(null);
@@ -45,8 +45,8 @@ describe('MyStatsController', () => {
     try {
       jest.isolateModules(() => {
         jest.doMock(serviceModule, () => ({ StatsService: undefined }));
-        const { MyStatsController: ControllerWithoutServiceMetadata } =
-          jest.requireActual<typeof import('./my-stats.controller')>(
+        const { StatsController: ControllerWithoutServiceMetadata } =
+          jest.requireActual<typeof import('./stats.controller')>(
             './my-stats.controller',
           );
 

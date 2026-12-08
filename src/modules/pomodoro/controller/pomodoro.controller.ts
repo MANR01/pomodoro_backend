@@ -19,7 +19,7 @@ import { SessionStatus } from '@database/enum/sesion-status';
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('pomodoro')
-export class MyPomodoroController {
+export class PomodoroController {
   constructor(private readonly pomodoro: PomodoroService) {}
 
   @Post('start')

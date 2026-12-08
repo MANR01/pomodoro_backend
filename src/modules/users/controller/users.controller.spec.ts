@@ -1,14 +1,14 @@
 import { UsersService } from '@modules/users/services/users/users.service';
-import { MyUsersController } from './my-users.controller';
+import { UsersController } from './users.controller';
 
 jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
 
-describe('MyUsersController', () => {
+describe('UsersController', () => {
   const users = { findOne: jest.fn(), update: jest.fn() };
-  const controller = new MyUsersController(users as unknown as UsersService);
+  const controller = new UsersController(users as unknown as UsersService);
   beforeEach(() => jest.clearAllMocks());
   it('solo consulta el usuario del token', async () => {
     users.findOne.mockResolvedValue({ id: 'user-1' });
@@ -34,8 +34,8 @@ describe('MyUsersController', () => {
       jest.isolateModules(() => {
         jest.doMock(mockedModules[0], () => ({ UsersService: undefined }));
         jest.doMock(mockedModules[1], () => ({ UpdateUserDto: undefined }));
-        const { MyUsersController: ControllerWithoutMetadataTypes } =
-          jest.requireActual<typeof import('./my-users.controller')>(
+        const { UsersController: ControllerWithoutMetadataTypes } =
+          jest.requireActual<typeof import('./users.controller')>(
             './my-users.controller',
           );
 

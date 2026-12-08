@@ -1,11 +1,14 @@
 import { AuthModule } from '@modules/auth/auth.module';
-import { MyGardenController } from '@modules/garden/controller/my-garden.controller';
+
+import { GardenController } from '@modules/garden/controller/garden.controller';
+
 import { Module } from '@nestjs/common';
+
 import { GardenService } from '@modules/garden/service/garden.service';
 
 @Module({
   imports: [AuthModule],
-  controllers: [MyGardenController],
+  controllers: [GardenController],
   providers: [GardenService],
 })
 export class GardenModule {}

@@ -20,7 +20,7 @@ import { CreateSkillDto, UpdateSkillDto } from '@modules/skills/dto/skill.dto';
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('skills')
-export class MySkillsController {
+export class SkillsController {
   constructor(private readonly skills: SkillsService) {}
 
   @Post()

@@ -9,7 +9,7 @@ import { UpdateUserDto } from '@modules/users/dto/user.dto';
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('users')
-export class MyUsersController {
+export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   @Get('me')

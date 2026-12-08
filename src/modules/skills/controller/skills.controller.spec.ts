@@ -1,12 +1,12 @@
 import { SkillsService } from '@modules/skills/service/skills.service';
-import { MySkillsController } from './my-skills.controller';
+import { SkillsController } from './skills.controller';
 
 jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
 
-describe('MySkillsController', () => {
+describe('SkillsController', () => {
   const service = {
     findOne: jest.fn(),
     create: jest.fn(),
@@ -14,9 +14,7 @@ describe('MySkillsController', () => {
     findAll: jest.fn(),
     archive: jest.fn(),
   };
-  const controller = new MySkillsController(
-    service as unknown as SkillsService,
-  );
+  const controller = new SkillsController(service as unknown as SkillsService);
   beforeEach(() => jest.clearAllMocks());
   it('create delega al servicio', async () => {
     service.create.mockResolvedValue(null);
@@ -58,8 +56,8 @@ describe('MySkillsController', () => {
           CreateSkillDto: undefined,
           UpdateSkillDto: undefined,
         }));
-        const { MySkillsController: ControllerWithoutMetadataTypes } =
-          jest.requireActual<typeof import('./my-skills.controller')>(
+        const { SkillsController: ControllerWithoutMetadataTypes } =
+          jest.requireActual<typeof import('./skills.controller')>(
             './my-skills.controller',
           );
 

@@ -1,12 +1,14 @@
 import { AuthModule } from '@modules/auth/auth.module';
-import { MyPomodoroController } from '@modules/pomodoro/controller/my-pomodoro.controller';
+
+import { PomodoroController } from '@modules/pomodoro/controller/pomodoro.controller';
+
 import { Module } from '@nestjs/common';
 
 import { PomodoroService } from '@modules/pomodoro/service/pomodoro.service';
 
 @Module({
   imports: [AuthModule],
-  controllers: [MyPomodoroController],
+  controllers: [PomodoroController],
   providers: [PomodoroService],
   exports: [PomodoroService],
 })

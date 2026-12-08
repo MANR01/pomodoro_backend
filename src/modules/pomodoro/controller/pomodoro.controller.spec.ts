@@ -1,12 +1,12 @@
 import { PomodoroService } from '@modules/pomodoro/service/pomodoro.service';
-import { MyPomodoroController } from './my-pomodoro.controller';
+import { PomodoroController } from './pomodoro.controller';
 
 jest.mock('@modules/auth/guards/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
 
-describe('MyPomodoroController', () => {
+describe('PomodoroController', () => {
   const service = {
     pause: jest.fn(),
     history: jest.fn(),
@@ -16,7 +16,7 @@ describe('MyPomodoroController', () => {
     finishEarly: jest.fn(),
     getActive: jest.fn(),
   };
-  const controller = new MyPomodoroController(
+  const controller = new PomodoroController(
     service as unknown as PomodoroService,
   );
   beforeEach(() => jest.clearAllMocks());

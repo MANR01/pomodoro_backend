@@ -18,7 +18,7 @@ import { GardenService } from '@modules/garden/service/garden.service';
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('garden')
-export class MyGardenController {
+export class GardenController {
   constructor(private readonly garden: GardenService) {}
 
   @Get('species')

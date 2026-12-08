@@ -15,7 +15,7 @@ import { StatsService } from '@modules/stats/service/stats.service';
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('stats')
-export class MyStatsController {
+export class StatsController {
   constructor(private readonly stats: StatsService) {}
 
   @Get('summary')
