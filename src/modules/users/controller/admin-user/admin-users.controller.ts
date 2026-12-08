@@ -46,6 +46,9 @@ export class AdminUsersController {
   @ApiOperation({
     summary: 'Activar o desactivar usuario (solo administrador)',
   })
+  @ApiOperation({
+    summary: 'Activar o desactivar usuario (solo administrador)',
+  })
   async status(
     @CurrentUserId() adminId: string,
     @Param('id', ParseUUIDPipe) id: string,

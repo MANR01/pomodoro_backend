@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 
 import { FocusSession } from '@database/entities/focus-session.entity';
 import { Skill } from '@database/entities/skill.entity';
@@ -35,6 +35,7 @@ describe('StatsService', () => {
   };
 
   const skillRepo = {
+    count: jest.fn(),
     find: jest.fn(),
     findOne: jest.fn(),
     createQueryBuilder: jest.fn(() => queryBuilder),
@@ -87,6 +88,7 @@ describe('StatsService', () => {
 
     sessionRepo.find.mockResolvedValue([]);
     skillRepo.find.mockResolvedValue([]);
+    skillRepo.count.mockResolvedValue(0);
 
     queryBuilder.getRawMany.mockResolvedValue([]);
 
@@ -161,11 +163,7 @@ describe('StatsService', () => {
       },
     ]);
 
-    skillRepo.find.mockResolvedValue([
-      { archivedAt: null },
-      { archivedAt: null },
-      { archivedAt: new Date() },
-    ]);
+    skillRepo.count.mockResolvedValue(2);
 
     const result = await service.getSummary(userId);
 
@@ -190,11 +188,20 @@ describe('StatsService', () => {
       },
     });
 
-    expect(skillRepo.find).toHaveBeenCalledWith({
-      where: { userId },
-      select: {
-        archivedAt: true,
-      },
+    expect(skillRepo.count).toHaveBeenCalledWith({
+      where: { userId, archivedAt: IsNull() },
+    });
+  });
+
+  it('cuenta skills activas con archivedAt nulo y sin depender de sesiones', async () => {
+    skillRepo.count.mockResolvedValue(1);
+
+    const result = await service.getSummary(userId);
+
+    expect(result.totalFocusedMinutes).toBe(0);
+    expect(result.activeSkills).toBe(1);
+    expect(skillRepo.count).toHaveBeenCalledWith({
+      where: { userId, archivedAt: IsNull() },
     });
   });
 

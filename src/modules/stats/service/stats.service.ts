@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 
 import { User } from '@database/entities/user.entity';
 import { FocusSession } from '@database/entities/focus-session.entity';
@@ -48,11 +48,8 @@ export class StatsService {
       },
     });
 
-    const skills = await this.dataSource.getRepository(Skill).find({
-      where: { userId },
-      select: {
-        archivedAt: true,
-      },
+    const activeSkills = await this.dataSource.getRepository(Skill).count({
+      where: { userId, archivedAt: IsNull() },
     });
 
     const totalFocusedMinutes = sessions.reduce(
@@ -69,7 +66,7 @@ export class StatsService {
       partialSessions: countByStatus(SessionStatus.PARTIAL),
       cancelledSessions: countByStatus(SessionStatus.CANCELLED),
       totalSessions: sessions.length,
-      activeSkills: skills.filter((skill) => !skill.archivedAt).length,
+      activeSkills,
     };
   }
 

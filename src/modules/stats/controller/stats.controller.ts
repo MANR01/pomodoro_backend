@@ -6,7 +6,12 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
 
@@ -14,7 +19,7 @@ import { CurrentUserId } from '@modules/auth/decorators/current-user-id.decorato
 
 import { StatsService } from '@modules/stats/service/stats.service';
 
-@ApiTags('Estadísticas (autenticado)')
+@ApiTags('Estadísticas ')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('stats')
@@ -22,6 +27,7 @@ export class StatsController {
   constructor(private readonly stats: StatsService) {}
 
   @Get('summary')
+  @ApiOperation({ summary: 'Obtener resumen de estadísticas generales' })
   async summary(@CurrentUserId() userId: string) {
     return {
       message: 'Estadísticas generales consultadas',
@@ -30,6 +36,7 @@ export class StatsController {
   }
 
   @Get('skills')
+  @ApiOperation({ summary: 'Obtener estadísticas por skill' })
   async skills(@CurrentUserId() userId: string) {
     return {
       message: 'Estadísticas por skill consultadas',
@@ -38,6 +45,7 @@ export class StatsController {
   }
 
   @Get('skills/:skillId')
+  @ApiOperation({ summary: 'Obtener detalle de estadísticas de una skill' })
   async skillDetail(
     @CurrentUserId() userId: string,
     @Param('skillId', ParseUUIDPipe) skillId: string,
@@ -49,6 +57,7 @@ export class StatsController {
   }
 
   @Get('daily')
+  @ApiOperation({ summary: 'Obtener actividad diaria' })
   @ApiQuery({ name: 'from', required: false, example: '2026-12-01' })
   @ApiQuery({ name: 'to', required: false, example: '2026-12-07' })
   async daily(

@@ -20,7 +20,7 @@ import { SkillsService } from '@modules/skills/service/skills.service';
 
 import { CreateSkillDto, UpdateSkillDto } from '@modules/skills/dto/skill.dto';
 
-@ApiTags('Skills (autenticado)')
+@ApiTags('Skills ')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('skills')
@@ -37,6 +37,7 @@ export class SkillsController {
   }
 
   @Get()
+  @ApiOperation({ summary: 'Listar skills propias' })
   async findAll(
     @CurrentUserId() userId: string,
     @Query('includeArchived', new ParseBoolPipe({ optional: true }))
@@ -49,6 +50,7 @@ export class SkillsController {
   }
 
   @Get(':skillId')
+  @ApiOperation({ summary: 'Obtener skill propia por id' })
   async findOne(
     @CurrentUserId() userId: string,
     @Param('skillId', ParseUUIDPipe) skillId: string,
@@ -60,6 +62,7 @@ export class SkillsController {
   }
 
   @Patch(':skillId')
+  @ApiOperation({ summary: 'Actualizar skill propia por id' })
   async update(
     @CurrentUserId() userId: string,
     @Param('skillId', ParseUUIDPipe) skillId: string,
@@ -72,6 +75,7 @@ export class SkillsController {
   }
 
   @Patch(':skillId/archive')
+  @ApiOperation({ summary: 'Archivar skill propia por id' })
   async archive(
     @CurrentUserId() userId: string,
     @Param('skillId', ParseUUIDPipe) skillId: string,

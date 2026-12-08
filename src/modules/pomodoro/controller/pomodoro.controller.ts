@@ -8,7 +8,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
 
@@ -20,7 +20,7 @@ import { PomodoroService } from '@modules/pomodoro/service/pomodoro.service';
 
 import { SessionStatus } from '@database/enum/sesion-status';
 
-@ApiTags('Pomodoro (autenticado)')
+@ApiTags('Pomodoro ')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('pomodoro')
@@ -28,6 +28,7 @@ export class PomodoroController {
   constructor(private readonly pomodoro: PomodoroService) {}
 
   @Post('start')
+  @ApiOperation({ summary: 'Iniciar sesión Pomodoro' })
   async start(@CurrentUserId() userId: string, @Body() dto: StartPomodoroDto) {
     return {
       message: 'Pomodoro iniciado',
@@ -36,6 +37,7 @@ export class PomodoroController {
   }
 
   @Get('active')
+  @ApiOperation({ summary: 'Obtener sesión Pomodoro activa' })
   async active(@CurrentUserId() userId: string) {
     const data = await this.pomodoro.getActive(userId);
     if (!data) {
@@ -70,6 +72,7 @@ export class PomodoroController {
   }
 
   @Get('history')
+  @ApiOperation({ summary: 'Obtener historial de sesiones Pomodoro' })
   async history(@CurrentUserId() userId: string) {
     return {
       message: 'Historial de sesiones',
@@ -78,6 +81,7 @@ export class PomodoroController {
   }
 
   @Post(':sessionId/cancel')
+  @ApiOperation({ summary: 'Cancelar sesión Pomodoro activa' })
   @HttpCode(200)
   async cancel(
     @CurrentUserId() userId: string,
@@ -90,6 +94,7 @@ export class PomodoroController {
   }
 
   @Post(':sessionId/pause')
+  @ApiOperation({ summary: 'Pausar sesión Pomodoro activa' })
   @HttpCode(200)
   async pause(
     @CurrentUserId() userId: string,
@@ -102,6 +107,7 @@ export class PomodoroController {
   }
 
   @Post(':sessionId/resume')
+  @ApiOperation({ summary: 'Reanudar sesión Pomodoro pausada' })
   @HttpCode(200)
   async resume(
     @CurrentUserId() userId: string,
@@ -114,6 +120,7 @@ export class PomodoroController {
   }
 
   @Post(':sessionId/finish')
+  @ApiOperation({ summary: 'Finalizar sesión Pomodoro activa' })
   @HttpCode(200)
   async finish(
     @CurrentUserId() userId: string,

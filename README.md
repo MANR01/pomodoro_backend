@@ -1,108 +1,158 @@
-# Pomodoro Backend
+# Jardín Pomodoro — Backend
 
-API REST para gestionar usuarios, autenticación, skills, sesiones Pomodoro,
-jardines de plantas y estadísticas. Está construida con NestJS, TypeScript,
-TypeORM y PostgreSQL.
+API REST para **Jardín Pomodoro**. Permite administrar cuentas, habilidades (*skills*), sesiones de concentración, crecimiento de plantas y estadísticas. Desarrollada con **NestJS 11, TypeScript, TypeORM y PostgreSQL**.
+
+**Estado:** backend del MVP validado en entorno local para una demo controlada. Las pruebas de integración/concurrencia, la recuperación de contraseña y la verificación de correo electrónico siguen pendientes para una publicación abierta al público.
 
 ## Requisitos
 
-- Node.js y npm
-- Docker Compose para levantar PostgreSQL y pgAdmin localmente
+- Node.js y npm compatibles con las dependencias del proyecto.
+- Docker y Docker Compose, para PostgreSQL y pgAdmin en local.
+- Un archivo `.env` con credenciales propias. **No subirlo a Git.**
 
-## Configuración local
+## Instalación en desarrollo
 
-1. Instala dependencias:
+1. Instalar dependencias:
 
-   ```bash
+   ```cmd
    npm install
    ```
 
-2. Copia `.env.example` a `.env` y configura, como mínimo:
-   - `NODE_ENV=development`
-   - `POSTGRES_PASSWORD` y las credenciales de pgAdmin
-   - `JWT_ACCESS_SECRET` con al menos 32 bytes aleatorios
-   - Los valores `BOOTSTRAP_USER_*` si quieres crear el usuario inicial
+2. Crear `.env` a partir de `.env.example` y configurar las credenciales PostgreSQL, el secreto de JWT y los ajustes de seguridad. Como mínimo:
 
-   No reutilices las contraseñas de ejemplo fuera del entorno local y no
-   compartas ni subas `.env` al repositorio.
+   ```dotenv
+   NODE_ENV=development
+   JWT_ACCESS_SECRET=REEMPLAZAR_CON_UN_SECRETO_ALEATORIO_SEGURO
+   JWT_ISSUER=pomodoro-api
+   JWT_AUDIENCE=pomodoro-app
+   CORS_ORIGINS=http://localhost:8100,http://localhost:4200
+   REGISTRATION_ENABLED=true
+   AUTH_SESSION_CLEANUP_ENABLED=true
+   TRUST_PROXY_HOPS=0
+   ```
 
-3. Inicia los servicios de base de datos:
+   También configurar las variables `POSTGRES_*` (o las equivalentes `DB_*`) y, si se necesita una cuenta inicial local, `BOOTSTRAP_USER_*`. El usuario bootstrap solo se crea en desarrollo cuando `BOOTSTRAP_USER_ENABLED=true`; su contraseña debe tener al menos 12 caracteres. El secreto JWT debe ser aleatorio, único y de al menos 32 bytes.
 
-   ```bash
+3. Levantar PostgreSQL y pgAdmin:
+
+   ```cmd
    docker compose up -d
    ```
 
-   PostgreSQL queda disponible en `localhost:${POSTGRES_PORT}` (por defecto,
-   `localhost:5432`) y pgAdmin en <http://localhost:5050>. Para registrar la
-   conexión en pgAdmin, usa `postgres` como host, `5432` como puerto y las
-   credenciales `POSTGRES_*` de `.env`.
+   PostgreSQL se expone normalmente en `localhost:5432` y pgAdmin en `http://localhost:5050`, según la configuración de Docker. **Desde pgAdmin, al conectarse a PostgreSQL en Docker, el host suele ser `postgres` y el puerto `5432`**, no `localhost`.
 
-4. Aplica las migraciones y arranca la API:
+4. Comprobar y ejecutar migraciones, y arrancar NestJS:
 
-   ```bash
+   ```cmd
    npm run migrate:show
    npm run migrate:run
+   npm run migrate:show
    npm run start:dev
    ```
 
-La configuración de base de datos acepta `DB_HOST`, `DB_PORT`, `DB_USERNAME`,
-`DB_PASSWORD` y `DB_DATABASE`; si no se definen, usa los valores `POSTGRES_*`.
-El bootstrap de usuario solo se permite cuando `NODE_ENV=development` y
-`BOOTSTRAP_USER_ENABLED=true`. Requiere nombre, email y contraseña de al menos
-12 caracteres.
+   `Pending migrations: false` indica que no quedan migraciones por aplicar. Si `migrate:run` informa `Applied: []`, ya estaban aplicadas.
 
-## API
+## URL de la API y documentación
 
-La API usa el prefijo `/api`. En un entorno distinto de producción, Swagger está
-disponible en <http://localhost:3000/api/docs>.
+- **Base local:** `http://localhost:3000/api` (si `PORT=3000`).
+- **Variable Postman sugerida:** `api-url = http://localhost:3000/api`.
+- **Base en producción:** `https://TU_DOMINIO/api`.
+- **Swagger en desarrollo:** `http://localhost:3000/api/docs`, cuando esté habilitado por el entorno.
 
-Los endpoints autenticados se encuentran bajo `/api/skills`, `/api/pomodoro`,
-`/api/garden` y `/api/stats`; requieren un token Bearer. Obtén los tokens con
-`POST /api/auth/login`, envía `accessToken` como `Authorization: Bearer <token>`
-y usa `POST /api/auth/refresh` para rotar el refresh token. La sesión actual se
-consulta con `GET /api/auth/me` y se cierra con `POST /api/auth/logout`.
+La API funcional utiliza **solo `/api/*`**. Los controladores antiguos `/dev/*` fueron retirados. No se envía `userId` en las rutas personales: el backend obtiene la identidad de `sub` en el JWT. Los parámetros `:skillId`, `:plantId` y `:sessionId` identifican recursos concretos, y el backend verifica su pertenencia.
 
-También existen endpoints `/api/dev/...` protegidos para desarrollo y pruebas.
-No están habilitados fuera de `NODE_ENV=development`.
+## Autenticación
 
-## Comandos
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| POST | `/api/auth/register` | Registro público, solo con `REGISTRATION_ENABLED=true` |
+| POST | `/api/auth/login` | Correo y contraseña; devuelve `accessToken` y `refreshToken` |
+| POST | `/api/auth/refresh` | Renueva y rota los tokens; el refresh anterior deja de ser válido |
+| POST | `/api/auth/logout` | Revoca la sesión actual (requiere Bearer) |
+| GET | `/api/auth/me` | Perfil correspondiente al JWT |
 
-```bash
-# Servidor de desarrollo y compilación
-npm run start:dev
-npm run build
-npm run start:prod
+Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El access token dura **15 minutos** y el refresh token **30 días** según la configuración de la implementación validada. El refresh token debe reemplazarse en el cliente después de cada renovación; no se debe reutilizar el anterior. Las sesiones se almacenan en PostgreSQL y se revocan al cerrar sesión.
 
-# Calidad y pruebas
+## Funciones y rutas del MVP
+
+| Módulo | Rutas principales | Capacidades |
+| --- | --- | --- |
+| Users | `GET/PATCH /api/users/me` | Consultar/editar perfil; cambio de contraseña con contraseña actual y revocación de sesiones |
+| Admin | `GET/POST /api/admin/users`, `PATCH /api/admin/users/:id/status` | Listar, crear y activar/desactivar cuentas, solo administrador |
+| Skills | `GET/POST /api/skills`, `GET/PATCH /api/skills/:skillId`, `PATCH /api/skills/:skillId/archive` | Crear, editar, consultar y archivar habilidades |
+| Pomodoro | `POST /api/pomodoro/start`, `GET /api/pomodoro/active`, `GET /api/pomodoro/history` | Iniciar y consultar sesiones |
+| Pomodoro | `POST /api/pomodoro/:sessionId/pause`, `/resume`, `/finish`, `/cancel` | Pausar, reanudar, finalizar y cancelar |
+| Garden | `GET /api/garden/species`, `GET/POST /api/garden/plants`, `GET /api/garden/active`, `PATCH /api/garden/plants/:plantId/activate` | Catálogo, vinculación de plantas y selección |
+| Stats | `GET /api/stats/summary`, `/skills`, `/skills/:skillId`, `/daily` | Totales, estadísticas por habilidad, detalle y actividad diaria |
+
+`GET /api/stats/daily` admite `?from=YYYY-MM-DD&to=YYYY-MM-DD`; rellena los días sin actividad con ceros, usa `America/Mexico_City` y limita el rango a 90 días.
+
+Las rutas `GET/POST /api/admin/users` y `PATCH /api/admin/users/:id/status` exigen permisos administrativos; un usuario normal no puede asignarse `isAdmin` mediante el registro público. El `:id` administrativo identifica la cuenta que se va a administrar, **no** el usuario que solicita la acción.
+
+## Primer administrador
+
+El registro público crea usuarios normales. Para promover la **primera cuenta** administradora en un entorno controlado, comprueba su identidad y utiliza pgAdmin con acceso administrativo:
+
+```sql
+SELECT id, email, is_active, is_admin
+FROM public.users
+ORDER BY created_at;
+
+-- Reemplazar el correo únicamente después de verificar la cuenta:
+UPDATE public.users
+SET is_admin = true
+WHERE email = 'CORREO_ADMIN_VERIFICADO'
+RETURNING id, email, is_admin;
+```
+
+Posteriormente esa cuenta puede iniciar sesión y acceder a `/api/admin/users` mediante Bearer JWT. La administración de cuentas no elimina el historial de los usuarios desactivados.
+
+## Seguridad y despliegue
+
+- Login con limitación de intentos por IP y correo; no desactivar los límites para una demo compartida.
+- Registro público configurable mediante `REGISTRATION_ENABLED`; deshabilitarlo si las cuentas se crean solo por administración.
+- CORS configurado con `CORS_ORIGINS` (orígenes exactos); **CORS no sustituye JWT**.
+- En producción se requiere HTTPS; si existe un proxy inverso, definir `TRUST_PROXY_HOPS` solo conociendo y confiando en esa infraestructura. No exponer NestJS directamente por HTTP.
+- Las sesiones de autenticación caducadas se limpian periódicamente cuando `AUTH_SESSION_CLEANUP_ENABLED=true`.
+- Cambiar la contraseña revoca las sesiones previas. No publicar contraseñas, tokens, secretos ni copias de `.env`.
+- Para demo local o privada, utilizar datos de prueba y separar cuentas normales de administradoras.
+
+## Comandos disponibles
+
+```cmd
+npm run format
 npm run lint
 npm run lint:fix
-npm run format
+npm run build
 npm test -- --runInBand
-npm run test:e2e
 npm run test:cov -- --runInBand
-
-# Migraciones de base de datos
+npm run test:e2e
 npm run migrate:show
 npm run migrate:run
 npm run migrate:revert
+npm run start:dev
+npm run start:prod
 ```
 
-`npm run lint` solo reporta problemas y no modifica archivos. Usa
-`npm run lint:fix` para aplicar las correcciones automáticas de ESLint.
+Los comandos `npm run lint` y `npm run lint:fix` son diferentes: el primero solo informa errores; el segundo puede modificar archivos. Las migraciones se ejecutan mediante los scripts existentes, no con `synchronize`.
 
-## Estructura principal
+## Organización
 
-- `src/modules/auth`: login, refresh/logout, JWT y usuario autenticado
-- `src/modules/users`: gestión de usuarios y bootstrap local
-- `src/modules/skills`: skills del usuario
-- `src/modules/pomodoro`: sesiones, pausas y temporizador
-- `src/modules/garden`: plantas y especies
-- `src/modules/stats`: resúmenes y actividad
-- `src/database`: entidades, configuración y migraciones TypeORM
+```text
+src/
+  database/          # Entidades, migraciones y conexión TypeORM
+  modules/
+    auth/            # Registro, JWT, rotación, rate limiting, limpieza
+    users/           # Perfil, administración y bootstrap local
+    skills/          # Habilidades
+    pomodoro/        # Cronómetro y sesiones
+    garden/          # Especies y plantas
+    stats/           # Estadísticas y fechas
+  main.ts             # Inicio de NestJS, prefijo /api y Swagger
+```
 
-## Seguridad
+## Estado de verificación y pendientes
 
-Configura un secreto JWT único, fuerte y de al menos 32 bytes. No uses
-`BOOTSTRAP_USER_ENABLED=true` fuera de desarrollo, no publiques credenciales y
-no expongas endpoints de desarrollo en producción. En producción, configura
-`NODE_ENV=production` y credenciales de base de datos seguras.
+La última validación compartida del backend antes del ajuste de `activeSkills` registró **214 pruebas aprobadas en 24 suites**, cobertura global de **98.09% de sentencias, 90.32% de ramas, 98.61% de funciones y 98.94% de líneas**, con `format`, `lint` y `build` correctos. Estas cifras son históricas: deben verificarse nuevamente después de cambios.
+
+**Pendientes para producción pública:** verificación de correo, recuperación de contraseña, pruebas automatizadas de concurrencia/integración PostgreSQL y validación completa del despliegue HTTPS. No bloquean una demo privada con datos de prueba.

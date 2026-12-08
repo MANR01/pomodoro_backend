@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
 
@@ -9,7 +9,7 @@ import { UsersService } from '@modules/users/services/users/users.service';
 
 import { UpdateUserDto } from '@modules/users/dto/user.dto';
 
-@ApiTags('Usuarios (autenticado)')
+@ApiTags('Usuarios ')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('users')
@@ -17,6 +17,7 @@ export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   @Get('me')
+  @ApiOperation({ summary: 'Obtener información del usuario autenticado' })
   async me(@CurrentUserId() userId: string) {
     return {
       message: 'Usuario encontrado',
@@ -25,6 +26,7 @@ export class UsersController {
   }
 
   @Patch('me')
+  @ApiOperation({ summary: 'Actualizar información del usuario autenticado' })
   async update(@CurrentUserId() userId: string, @Body() dto: UpdateUserDto) {
     return {
       message: 'Usuario actualizado',
