@@ -34,9 +34,10 @@ function makeReq(
   } as unknown as Request;
 }
 function makeRes() {
-  const res = { status: jest.fn(), json: jest.fn() };
-  res.status.mockReturnValue(res);
-  return res as unknown as Response;
+  const status = jest.fn();
+  const response = { status, json: jest.fn() };
+  status.mockReturnValue(response);
+  return { response: response as unknown as Response, status };
 }
 function createCookies() {
   const values: string[] = [];
@@ -72,28 +73,32 @@ describe('Protección CSRF', () => {
   const next = jest.fn() as NextFunction;
   beforeEach(() => jest.clearAllMocks());
   it('rechaza Origin no permitido, incluso login', () => {
-    const res = makeRes();
+    const { response, status } = makeRes();
     middleware(
       makeReq('/api/auth/login', { origin: 'https://evil.example' }),
-      res,
+      response,
       next,
     );
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(status).toHaveBeenCalledWith(403);
     expect(next).not.toHaveBeenCalled();
   });
   it('rechaza peticiones cross-site aunque Origin falte', () => {
-    const res = makeRes();
-    middleware(makeReq('/api/auth/login', { site: 'cross-site' }), res, next);
-    expect(res.status).toHaveBeenCalledWith(403);
-  });
-  it('rechaza mutación sin CSRF válido', () => {
-    const res = makeRes();
+    const { response, status } = makeRes();
     middleware(
-      makeReq('/api/skills', { cookie: createCookies().cookie, origin }),
-      res,
+      makeReq('/api/auth/login', { site: 'cross-site' }),
+      response,
       next,
     );
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(status).toHaveBeenCalledWith(403);
+  });
+  it('rechaza mutación sin CSRF válido', () => {
+    const { response, status } = makeRes();
+    middleware(
+      makeReq('/api/skills', { cookie: createCookies().cookie, origin }),
+      response,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(403);
     expect(next).not.toHaveBeenCalled();
   });
   it('permite mutación con doble submit firmado', () => {

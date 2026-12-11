@@ -83,7 +83,7 @@ describe('AuthController', () => {
         jest.doMock(mockedModules[1], () => ({ LoginDto: undefined }));
         jest.doMock(mockedModules[2], () => ({ RefreshTokenDto: undefined }));
         const { AuthController: ControllerWithoutMetadataTypes } =
-          jest.requireActual<typeof import('../auth.controller')>(
+          jest.requireActual<typeof import('./auth.controller')>(
             './auth.controller',
           );
 
