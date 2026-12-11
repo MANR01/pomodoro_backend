@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
-import { AuthController } from '@modules/auth/controller/auth.controller';
+import { AuthController } from '@app/modules/auth/controller/auth/auth.controller';
 
 import { AuthService } from '@modules/auth/service/auth/auth.service';
 import { AuthCleanupService } from '@app/modules/auth/service/auth-cleanup/auth-cleanup.service';

@@ -8,6 +8,10 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
 import { Request } from 'express';
+import {
+  ACCESS_COOKIE,
+  readCookie,
+} from '@modules/auth/utils/cookies/browser-cookies';
 
 import { User } from '@database/entities/user.entity';
 import { AuthSession } from '@database/entities/auth-session.entity';
@@ -31,10 +35,13 @@ export class JwtAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<AuthRequest>();
     const authorization = req.headers.authorization;
-    if (!authorization || !/^Bearer [^\s]+$/.test(authorization)) {
-      throw new UnauthorizedException('Token requerido');
-    }
-    const token = authorization.substring(7);
+    const token =
+      authorization && /^Bearer [^\s]+$/.test(authorization)
+        ? authorization.substring(7)
+        : this.config.get<string>('AUTH_COOKIE_ENABLED') === 'true'
+          ? readCookie(req, ACCESS_COOKIE)
+          : undefined;
+    if (!token) throw new UnauthorizedException('Token requerido');
     let payload: AccessTokenPayload;
     try {
       payload = await this.jwtService.verifyAsync<AccessTokenPayload>(token, {

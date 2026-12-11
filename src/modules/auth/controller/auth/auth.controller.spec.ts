@@ -1,5 +1,5 @@
 import { AuthService } from '@modules/auth/service/auth/auth.service';
-import { AuthController } from './auth.controller';
+import { AuthController } from '@modules/auth/controller/auth/auth.controller';
 
 jest.mock('@app/modules/auth/guards/jwt-auth/jwt-auth.guard', () => ({
   JwtAuthGuard: class {},
@@ -83,7 +83,7 @@ describe('AuthController', () => {
         jest.doMock(mockedModules[1], () => ({ LoginDto: undefined }));
         jest.doMock(mockedModules[2], () => ({ RefreshTokenDto: undefined }));
         const { AuthController: ControllerWithoutMetadataTypes } =
-          jest.requireActual<typeof import('./auth.controller')>(
+          jest.requireActual<typeof import('../auth.controller')>(
             './auth.controller',
           );
 

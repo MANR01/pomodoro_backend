@@ -1,6 +1,9 @@
 import {
   Body,
   Controller,
+  Optional,
+  Req,
+  Res,
   Get,
   Header,
   HttpCode,
@@ -8,6 +11,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import type { Request, Response } from 'express';
+import {
+  readCookie,
+  REFRESH_COOKIE,
+  setBrowserCookies,
+  clearBrowserCookies,
+} from '@modules/auth/utils/cookies/browser-cookies';
 
 import { LoginDto } from '@modules/auth/dto/login.dto';
 import { CreateUserDto } from '@modules/users/dto/user.dto';
@@ -24,7 +35,22 @@ import { AuthService } from '@modules/auth/service/auth/auth.service';
 @ApiTags('Autenticación')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    @Optional() private readonly config?: ConfigService,
+  ) {}
+
+  private get browserCookies(): boolean {
+    return this.config?.get<string>('AUTH_COOKIE_ENABLED') === 'true';
+  }
+
+  private get cookieSecure(): boolean {
+    return this.config?.get<string>('NODE_ENV') === 'production';
+  }
+
+  private get csrfSecret(): string {
+    return this.config?.get<string>('JWT_ACCESS_SECRET') ?? '';
+  }
 
   @Post('register')
   @HttpCode(201)
@@ -43,22 +69,37 @@ export class AuthController {
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Iniciar sesión' })
-  async login(@Body() dto: LoginDto) {
-    return {
-      message: 'Sesión iniciada',
-      data: await this.authService.login(dto),
-    };
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const tokens = await this.authService.login(dto);
+    if (this.browserCookies && response) {
+      setBrowserCookies(response, tokens, this.cookieSecure, this.csrfSecret);
+      return { message: 'Sesión iniciada', data: { authenticated: true } };
+    }
+    return { message: 'Sesión iniciada', data: tokens };
   }
 
   @Post('refresh')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Rotar refresh token y emitir nuevos tokens' })
-  async refresh(@Body() dto: RefreshTokenDto) {
-    return {
-      message: 'Sesión renovada',
-      data: await this.authService.refresh(dto.refreshToken),
-    };
+  async refresh(
+    @Body() dto: RefreshTokenDto | undefined,
+    @Req() request?: Request,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const refreshToken =
+      this.browserCookies && request
+        ? readCookie(request, REFRESH_COOKIE)
+        : dto?.refreshToken;
+    const tokens = await this.authService.refresh(refreshToken ?? '');
+    if (this.browserCookies && response) {
+      setBrowserCookies(response, tokens, this.cookieSecure, this.csrfSecret);
+      return { message: 'Sesión renovada', data: { authenticated: true } };
+    }
+    return { message: 'Sesión renovada', data: tokens };
   }
 
   @Post('logout')
@@ -69,8 +110,11 @@ export class AuthController {
   async logout(
     @CurrentUserId() userId: string,
     @CurrentSessionId() sessionId: string,
+    @Res({ passthrough: true }) response?: Response,
   ) {
     await this.authService.logout(userId, sessionId);
+    if (this.browserCookies && response)
+      clearBrowserCookies(response, this.cookieSecure);
     return { message: 'Sesión cerrada' };
   }
 

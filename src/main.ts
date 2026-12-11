@@ -5,6 +5,7 @@ import { Express, Request, Response, NextFunction } from 'express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module';
+import { browserCsrfMiddleware } from '@app/modules/auth/utils/csrf/browser-csrf';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -36,9 +37,18 @@ async function bootstrap() {
   app.enableCors({
     origin: allowedOrigins.length ? allowedOrigins : false,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: false,
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
+    credentials: configService.get<string>('AUTH_COOKIE_ENABLED') === 'true',
   });
+
+  if (configService.get<string>('AUTH_COOKIE_ENABLED') === 'true') {
+    app.use(
+      browserCsrfMiddleware(
+        allowedOrigins,
+        configService.get<string>('JWT_ACCESS_SECRET') ?? '',
+      ),
+    );
+  }
 
   if (environment === 'production') {
     app.use((req: Request, res: Response, next: NextFunction) => {
