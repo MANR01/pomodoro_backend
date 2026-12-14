@@ -200,6 +200,7 @@ export class AuthService {
       name: user.name,
       email: user.email,
       isActive: user.isActive,
+      isAdmin: user.isAdmin,
     };
   }
 }

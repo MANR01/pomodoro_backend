@@ -96,6 +96,7 @@ describe('AuthService', () => {
       name: 'Test',
       email: 'demo@example.com',
       isActive: true,
+      isAdmin: false,
       passwordHash,
     });
     jwt.signAsync.mockResolvedValue('jwt-firmado');
@@ -272,6 +273,21 @@ describe('AuthService', () => {
       name: 'Test',
       email: 'demo@example.com',
       isActive: true,
+      isAdmin: false,
+    });
+    userRepo.findOneBy.mockResolvedValueOnce({
+      id,
+      name: 'Test',
+      email: 'demo@example.com',
+      isActive: true,
+      isAdmin: true,
+    });
+    await expect(service.me(id)).resolves.toEqual({
+      id,
+      name: 'Test',
+      email: 'demo@example.com',
+      isActive: true,
+      isAdmin: true,
     });
     userRepo.findOneBy.mockResolvedValueOnce(null);
     await expect(service.me(id)).rejects.toBeInstanceOf(UnauthorizedException);
