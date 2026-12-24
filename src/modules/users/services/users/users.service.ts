@@ -27,12 +27,13 @@ export class UsersService {
     return this.dataSource.getRepository(User);
   }
 
-  private publicUser(user: User): UserResponseDto {
+  private publicUser(user: User, includeAdmin = false): UserResponseDto {
     return {
       id: user.id,
       name: user.name,
       email: user.email,
       isActive: user.isActive,
+      ...(includeAdmin ? { isAdmin: user.isAdmin } : {}),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -43,7 +44,7 @@ export class UsersService {
       await this.repo().find({
         order: { createdAt: 'DESC' },
       })
-    ).map((u) => this.publicUser(u));
+    ).map((u) => this.publicUser(u, true));
   }
 
   async findOne(id: string): Promise<UserResponseDto> {

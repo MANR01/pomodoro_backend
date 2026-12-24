@@ -45,6 +45,29 @@ describe('UsersService', () => {
     }
   });
 
+  it('expone el rol solo en el listado administrativo', async () => {
+    repo.find.mockResolvedValue([
+      {
+        id: 'admin',
+        name: 'Admin',
+        email: 'admin@test.com',
+        isActive: true,
+        isAdmin: true,
+      },
+    ]);
+    const list = await service.findAll();
+    expect(list[0]).toMatchObject({ isAdmin: true });
+    expect(list[0]).not.toHaveProperty('passwordHash');
+    repo.findOneBy.mockResolvedValue({
+      id: 'admin',
+      name: 'Admin',
+      email: 'admin@test.com',
+      isActive: true,
+      isAdmin: true,
+    });
+    expect(await service.findOne('admin')).not.toHaveProperty('isAdmin');
+  });
+
   it('returns users without exposing the password hash', async () => {
     repo.find.mockResolvedValue([
       {
@@ -53,6 +76,7 @@ describe('UsersService', () => {
         email: 'demo@example.com',
         passwordHash: 'secret',
         isActive: true,
+        isAdmin: false,
       },
     ]);
     expect(await service.findAll()).toEqual([
@@ -61,6 +85,7 @@ describe('UsersService', () => {
         name: 'Demo',
         email: 'demo@example.com',
         isActive: true,
+        isAdmin: false,
         createdAt: undefined,
         updatedAt: undefined,
       },

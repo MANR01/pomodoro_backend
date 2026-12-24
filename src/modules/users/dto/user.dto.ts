@@ -43,6 +43,9 @@ export class UserResponseDto {
   name!: string;
   email!: string;
   isActive!: boolean;
+  /** Solo se incluye en la lista administrativa. */
+  @ApiProperty({ required: false })
+  isAdmin?: boolean;
   createdAt!: Date;
   updatedAt!: Date;
 }
