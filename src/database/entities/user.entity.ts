@@ -9,6 +9,7 @@ import {
 import { Skill } from './skill.entity';
 import { FocusSession } from './focus-session.entity';
 import { Plant } from './plant.entity';
+import { OnboardingStatus } from '@database/enum/onboarding-status';
 
 @Entity('users')
 export class User {
@@ -21,6 +22,15 @@ export class User {
   isActive!: boolean;
   @Column({ name: 'is_admin', type: 'boolean', default: false })
   isAdmin!: boolean;
+  // Las lecturas de perfil/auth no deben ver ni sobreescribir el recorrido.
+  @Column({
+    name: 'onboarding_status',
+    type: 'varchar',
+    length: 12,
+    default: OnboardingStatus.Pending,
+    select: false,
+  })
+  onboardingStatus!: OnboardingStatus;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })

@@ -19,6 +19,8 @@ import { AddPlantSelection1796570000000 } from '@database/migrations/17965700000
 import { AddAuthSessions1796650000000 } from '@database/migrations/1796650000000-AddAuthSessions';
 import { AuthHardening1796730000000 } from '@database/migrations/1796730000000-AuthHardening';
 
+import { AddUserOnboarding1796810000000 } from '@database/migrations/1796810000000-AddUserOnboarding';
+
 export const AppDataSource = new DataSource({
   type: 'postgres',
   host: process.env.DB_HOST ?? '127.0.0.1',
@@ -36,6 +38,7 @@ export const AppDataSource = new DataSource({
     AddPlantSelection1796570000000,
     AddAuthSessions1796650000000,
     AuthHardening1796730000000,
+    AddUserOnboarding1796810000000,
   ],
   migrationsTransactionMode: 'each',
   synchronize: false,

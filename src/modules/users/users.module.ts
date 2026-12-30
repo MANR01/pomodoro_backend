@@ -9,10 +9,22 @@ import { AdminGuard } from '@modules/users/guards/admin.guard';
 import { UsersService } from '@modules/users/services/users/users.service';
 import { BootstrapUserService } from '@modules/users/services/bootstrap/bootstrap-user.service';
 
+import { UserOnboardingController } from '@modules/users/controller/onboarding/user-onboarding.controller';
+import { UserOnboardingService } from '@modules/users/services/onboarding/user-onboarding.service';
+
 @Module({
   imports: [AuthModule],
-  controllers: [UsersController, AdminUsersController],
-  providers: [UsersService, BootstrapUserService, AdminGuard],
+  controllers: [
+    UsersController,
+    AdminUsersController,
+    UserOnboardingController,
+  ],
+  providers: [
+    UsersService,
+    BootstrapUserService,
+    AdminGuard,
+    UserOnboardingService,
+  ],
   exports: [UsersService],
 })
 export class UsersModule {}

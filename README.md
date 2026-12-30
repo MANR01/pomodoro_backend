@@ -80,6 +80,7 @@ Con cookies activadas, login/refresh establecen `jp_access`, `jp_refresh` y la c
 | Módulo | Rutas principales | Capacidades |
 | --- | --- | --- |
 | Users | `GET/PATCH /api/users/me` | Consultar/editar perfil; cambio de contraseña con contraseña actual y revocación de sesiones |
+| Onboarding | `GET/PATCH /api/users/me/onboarding` | Consultar o resolver el recorrido introductorio propio |
 | Admin | `GET/POST /api/admin/users`, `PATCH /api/admin/users/:id/status` | Listar, crear y activar/desactivar cuentas, solo administrador |
 | Skills | `GET/POST /api/skills`, `GET/PATCH /api/skills/:skillId`, `PATCH /api/skills/:skillId/archive` | Crear, editar, consultar y archivar habilidades |
 | Pomodoro | `POST /api/pomodoro/start`, `GET /api/pomodoro/active`, `GET /api/pomodoro/history` | Iniciar y consultar sesiones |
@@ -88,6 +89,21 @@ Con cookies activadas, login/refresh establecen `jp_access`, `jp_refresh` y la c
 | Stats | `GET /api/stats/summary`, `/skills`, `/skills/:skillId`, `/daily` | Totales, estadísticas por habilidad, detalle y actividad diaria |
 
 `GET /api/stats/daily` admite `?from=YYYY-MM-DD&to=YYYY-MM-DD`; rellena los días sin actividad con ceros, usa `America/Mexico_City` y limita el rango a 90 días.
+
+### Recorrido introductorio
+
+`GET /api/users/me/onboarding` devuelve `{ userId, status }`, donde `status` puede ser `pending`, `completed` o `skipped`. `PATCH /api/users/me/onboarding` acepta:
+
+```json
+{
+  "expectedUserId": "UUID_DE_LA_CUENTA_AUTENTICADA",
+  "status": "completed"
+}
+```
+
+`status` solo admite `completed` o `skipped`. `expectedUserId` es una precondición de cuenta: debe coincidir con el usuario autenticado y nunca se usa como selector de usuario. Si la cuenta de la interfaz cambió, la API responde `409 Conflict` para evitar escribir sobre otra cuenta.
+
+La resolución es atómica: una vez que el estado es `completed` o `skipped`, otra resolución no modifica el estado terminal. La migración `AddUserOnboarding1796810000000` deja las cuentas preexistentes como `skipped` para no interrumpir usuarios actuales; las cuentas nuevas creadas después de la migración quedan `pending`, tanto desde registro público como desde administración/bootstrap.
 
 Las rutas `GET/POST /api/admin/users` y `PATCH /api/admin/users/:id/status` exigen permisos administrativos; un usuario normal no puede asignarse `isAdmin` mediante el registro público. El `:id` administrativo identifica la cuenta que se va a administrar, **no** el usuario que solicita la acción.
 
@@ -155,6 +171,6 @@ src/
 
 ## Estado de verificación y pendientes
 
-La validación completa realizada el 30/12/2026 registró **229 pruebas aprobadas en 28 suites**. La cobertura global exacta no se volvió a medir en esa ejecución; debe obtenerse mediante `npm run test:cov -- --runInBand` antes de publicar cifras de cobertura. Los cambios posteriores a esa ejecución deben volver a validar pruebas, lint y build.
+La validación completa realizada el 30/12/2026 registró **246 pruebas aprobadas en 32 suites**, con cobertura global de **97.71% de sentencias, 89.70% de ramas, 98.75% de funciones y 98.61% de líneas**. `lint` y `build` también terminaron correctamente. Los cambios posteriores a esa ejecución deben volver a validar pruebas, lint y build.
 
 **Pendientes para producción pública:** verificación de correo, recuperación de contraseña, pruebas automatizadas de concurrencia/integración PostgreSQL y validación completa del despliegue HTTPS. No bloquean una demo privada con datos de prueba.
