@@ -66,12 +66,14 @@ La API funcional utiliza **solo `/api/*`**. Los controladores antiguos `/dev/*` 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | POST | `/api/auth/register` | Registro público, solo con `REGISTRATION_ENABLED=true` |
-| POST | `/api/auth/login` | Correo y contraseña; devuelve `accessToken` y `refreshToken` |
+| POST | `/api/auth/login` | Correo y contraseña; en modo Bearer devuelve tokens, en modo cookies establece `jp_access`/`jp_refresh` |
 | POST | `/api/auth/refresh` | Renueva y rota los tokens; el refresh anterior deja de ser válido |
-| POST | `/api/auth/logout` | Revoca la sesión actual (requiere Bearer) |
+| POST | `/api/auth/logout` | Revoca la sesión actual (requiere Bearer o cookie de acceso) |
 | GET | `/api/auth/me` | Perfil correspondiente al JWT |
 
-Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El access token dura **15 minutos** y el refresh token **30 días** según la configuración de la implementación validada. El refresh token debe reemplazarse en el cliente después de cada renovación; no se debe reutilizar el anterior. Las sesiones se almacenan en PostgreSQL y se revocan al cerrar sesión.
+Las rutas protegidas reciben `Authorization: Bearer <accessToken>` o, cuando `AUTH_COOKIE_ENABLED=true`, la cookie HttpOnly `jp_access`. El access token dura **15 minutos** y el refresh token **30 días**. El refresh token debe reemplazarse en el cliente después de cada renovación; no se debe reutilizar el anterior. Las sesiones se almacenan en PostgreSQL y se revocan al cerrar sesión.
+
+Con cookies activadas, login/refresh establecen `jp_access`, `jp_refresh` y la cookie legible `jp_csrf`. Las solicitudes mutativas con cookies requieren el encabezado `X-CSRF-Token` con el mismo valor de `jp_csrf`; las solicitudes Bearer quedan exentas. Login y registro quedan exentos del control CSRF porque no poseen una sesión cookie previa.
 
 ## Funciones y rutas del MVP
 
@@ -153,6 +155,6 @@ src/
 
 ## Estado de verificación y pendientes
 
-La última validación compartida del backend antes del ajuste de `activeSkills` registró **214 pruebas aprobadas en 24 suites**, cobertura global de **98.09% de sentencias, 90.32% de ramas, 98.61% de funciones y 98.94% de líneas**, con `format`, `lint` y `build` correctos. Estas cifras son históricas: deben verificarse nuevamente después de cambios.
+La validación completa realizada el 30/12/2026 registró **229 pruebas aprobadas en 28 suites**. La cobertura global exacta no se volvió a medir en esa ejecución; debe obtenerse mediante `npm run test:cov -- --runInBand` antes de publicar cifras de cobertura. Los cambios posteriores a esa ejecución deben volver a validar pruebas, lint y build.
 
 **Pendientes para producción pública:** verificación de correo, recuperación de contraseña, pruebas automatizadas de concurrencia/integración PostgreSQL y validación completa del despliegue HTTPS. No bloquean una demo privada con datos de prueba.

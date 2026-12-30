@@ -8,7 +8,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
 
@@ -22,6 +27,7 @@ import { CreateUserDto, SetUserStatusDto } from '@modules/users/dto/user.dto';
 
 @ApiTags('Administración de usuarios')
 @ApiBearerAuth('access-token')
+@ApiCookieAuth('browser-cookie')
 @UseGuards(JwtAuthGuard, AdminGuard)
 @Controller('admin/users')
 export class AdminUsersController {

@@ -64,8 +64,11 @@ async function bootstrap() {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Pomodoro API')
       .setDescription(
-        'API REST para la gestión de usuarios, skills, ' +
-          'sesiones Pomodoro y crecimiento del jardín.',
+        'API REST para autenticación, usuarios, administración, skills, ' +
+          'sesiones Pomodoro, jardín y estadísticas. Soporta Authorization: ' +
+          'Bearer <accessToken> y, con AUTH_COOKIE_ENABLED=true, cookies ' +
+          'HttpOnly jp_access/jp_refresh. Las solicitudes mutativas con cookies ' +
+          'requieren X-CSRF-Token; login/register quedan exentos.',
       )
       .setVersion('1.0.0')
       .addBearerAuth(
@@ -75,6 +78,27 @@ async function bootstrap() {
           bearerFormat: 'JWT',
         },
         'access-token',
+      )
+      .addCookieAuth(
+        'jp_access',
+        {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'jp_access',
+          description:
+            'Cookie HttpOnly de access token usada cuando AUTH_COOKIE_ENABLED=true.',
+        },
+        'browser-cookie',
+      )
+      .addApiKey(
+        {
+          type: 'apiKey',
+          in: 'header',
+          name: 'X-CSRF-Token',
+          description:
+            'Token doble-submit leído de la cookie jp_csrf para mutaciones con cookies.',
+        },
+        'csrf-token',
       )
       .build();
 

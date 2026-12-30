@@ -1,5 +1,10 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
 
@@ -9,8 +14,9 @@ import { UsersService } from '@modules/users/services/users/users.service';
 
 import { UpdateUserDto } from '@modules/users/dto/user.dto';
 
-@ApiTags('Usuarios ')
+@ApiTags('Usuarios')
 @ApiBearerAuth('access-token')
+@ApiCookieAuth('browser-cookie')
 @UseGuards(JwtAuthGuard)
 @Controller('users')
 export class UsersController {

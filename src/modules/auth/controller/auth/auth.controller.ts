@@ -10,7 +10,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import {
@@ -105,6 +110,7 @@ export class AuthController {
   @Post('logout')
   @HttpCode(200)
   @ApiBearerAuth('access-token')
+  @ApiCookieAuth('browser-cookie')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Revocar la sesión autenticada inmediatamente' })
   async logout(
@@ -120,6 +126,7 @@ export class AuthController {
 
   @Get('me')
   @ApiBearerAuth('access-token')
+  @ApiCookieAuth('browser-cookie')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Consultar el usuario del token' })
   async me(@CurrentUserId() userId: string) {

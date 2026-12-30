@@ -10,7 +10,12 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
 
@@ -20,8 +25,9 @@ import { SkillsService } from '@modules/skills/service/skills.service';
 
 import { CreateSkillDto, UpdateSkillDto } from '@modules/skills/dto/skill.dto';
 
-@ApiTags('Skills ')
+@ApiTags('Skills')
 @ApiBearerAuth('access-token')
+@ApiCookieAuth('browser-cookie')
 @UseGuards(JwtAuthGuard)
 @Controller('skills')
 export class SkillsController {

@@ -8,7 +8,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
 
@@ -18,8 +23,9 @@ import { CreatePlantDto } from '@modules/garden/dto/create-plant.dto';
 
 import { GardenService } from '@modules/garden/service/garden.service';
 
-@ApiTags('Garden ')
+@ApiTags('Garden')
 @ApiBearerAuth('access-token')
+@ApiCookieAuth('browser-cookie')
 @UseGuards(JwtAuthGuard)
 @Controller('garden')
 export class GardenController {

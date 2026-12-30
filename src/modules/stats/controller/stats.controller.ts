@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiCookieAuth,
   ApiOperation,
   ApiQuery,
   ApiTags,
@@ -19,8 +20,9 @@ import { CurrentUserId } from '@modules/auth/decorators/current-user-id.decorato
 
 import { StatsService } from '@modules/stats/service/stats.service';
 
-@ApiTags('Estadísticas ')
+@ApiTags('Estadísticas')
 @ApiBearerAuth('access-token')
+@ApiCookieAuth('browser-cookie')
 @UseGuards(JwtAuthGuard)
 @Controller('stats')
 export class StatsController {

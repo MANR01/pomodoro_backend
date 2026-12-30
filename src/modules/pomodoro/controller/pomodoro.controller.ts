@@ -8,7 +8,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '@app/modules/auth/guards/jwt-auth/jwt-auth.guard';
 
@@ -20,8 +25,9 @@ import { PomodoroService } from '@modules/pomodoro/service/pomodoro.service';
 
 import { SessionStatus } from '@database/enum/sesion-status';
 
-@ApiTags('Pomodoro ')
+@ApiTags('Pomodoro')
 @ApiBearerAuth('access-token')
+@ApiCookieAuth('browser-cookie')
 @UseGuards(JwtAuthGuard)
 @Controller('pomodoro')
 export class PomodoroController {
